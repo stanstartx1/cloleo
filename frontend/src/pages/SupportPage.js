@@ -100,7 +100,7 @@ const SupportPage = () => {
                   </Button>
                   <Button
                     variant="outline"
-                    onClick={() => navigate('/tableau-de-bord')}
+                    onClick={() => navigate('/')}
                   >
                     Retour au tableau de bord
                   </Button>

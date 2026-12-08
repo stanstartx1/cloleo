@@ -89,7 +89,6 @@ import DriverHomeDashboard from "./pages/DriverHomeDashboard";
 import DriverNavigationPage from "./pages/DriverNavigationPage";
 
 // Customer Pages
-import CustomerDashboard from "./pages/CustomerDashboard";
 import SupportPage from "./pages/SupportPage";
 
 // Revendeur Pages
@@ -314,12 +313,8 @@ const AppRoutes = () => {
       <Route path="/connexion" element={<AuthPage />} />
       <Route path="/devenir-vendeur" element={<PublicLayout><BecomeVendorPage /></PublicLayout>} />
 
-      {/* Customer Dashboard */}
-      <Route path="/tableau-de-bord" element={
-        <ProtectedRoute>
-          <CustomerDashboard />
-        </ProtectedRoute>
-      } />
+      {/* Redirect old customer dashboard links to the storefront. */}
+      <Route path="/tableau-de-bord" element={<Navigate to="/" replace />} />
 
       {/* Support Page - Accessible to everyone */}
       <Route path="/support" element={<SupportPage />} />

@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { 
   ShoppingCart, Heart, Search, Menu, X, ChevronDown, User, Store, 
   Crown, LogOut, Truck, MessageCircle, Bell, Settings, Eye, 
-  Filter, Star, DollarSign, Building2, MessageSquare, Wallet, EyeOff, ArrowUpRight, Clock, Headphones, BarChart3
+  Filter, Star, DollarSign, Building2, MessageSquare, Wallet, EyeOff, ArrowUpRight, Clock, Headphones, Home
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
@@ -681,20 +681,24 @@ const Navbar = () => {
                         <Building2 className="w-4 h-4 mr-2" /> {t('nav.enterpriseSpace')}
                       </DropdownMenuItem>
                     )}
-                    {isCustomer && (
-                      <DropdownMenuItem asChild>
-                        <Link to="/tableau-de-bord" className="font-semibold"><BarChart3 className="w-4 h-4 mr-2" /> Mon espace</Link>
-                      </DropdownMenuItem>
+                    {isCustomer ? (
+                      <>
+                        <DropdownMenuItem asChild><Link to="/" className="font-semibold"><User className="w-4 h-4 mr-2" /> Accueil</Link></DropdownMenuItem>
+                        <DropdownMenuItem asChild><Link to="/commandes" className="font-semibold"><ShoppingCart className="w-4 h-4 mr-2" /> {t('nav.orders')}</Link></DropdownMenuItem>
+                        <DropdownMenuItem asChild><Link to="/commandes" className="font-semibold"><Truck className="w-4 h-4 mr-2" /> Suivi des commandes</Link></DropdownMenuItem>
+                        <DropdownMenuItem asChild><Link to="/favoris" className="font-semibold"><Heart className="w-4 h-4 mr-2" /> {t('nav.favorites')}</Link></DropdownMenuItem>
+                        <DropdownMenuItem asChild><Link to="/wallet" className="font-semibold"><Wallet className="w-4 h-4 mr-2" /> {t('nav.wallet')}</Link></DropdownMenuItem>
+                        <DropdownMenuItem asChild><Link to="/mes-messages" className="font-semibold"><MessageCircle className="w-4 h-4 mr-2" /> {t('nav.messages')}</Link></DropdownMenuItem>
+                        <DropdownMenuItem asChild><Link to="/support" className="font-semibold"><Headphones className="w-4 h-4 mr-2" /> Support</Link></DropdownMenuItem>
+                        <DropdownMenuItem asChild><Link to="/parametres" className="font-semibold"><Settings className="w-4 h-4 mr-2" /> {t('nav.settings')}</Link></DropdownMenuItem>
+                      </>
+                    ) : (
+                      <>
+                        <DropdownMenuItem asChild><Link to="/favoris" className="font-semibold"><Heart className="w-4 h-4 mr-2" /> {t('nav.favorites')}</Link></DropdownMenuItem>
+                        <DropdownMenuItem asChild><Link to="/commandes" className="font-semibold"><ShoppingCart className="w-4 h-4 mr-2" /> {t('nav.orders')}</Link></DropdownMenuItem>
+                        <DropdownMenuItem asChild><Link to="/wallet" className="font-semibold"><Wallet className="w-4 h-4 mr-2" /> {t('nav.wallet')}</Link></DropdownMenuItem>
+                      </>
                     )}
-                    <DropdownMenuItem asChild>
-                      <Link to="/favoris" className="font-semibold"><Heart className="w-4 h-4 mr-2" /> {t('nav.favorites')}</Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link to="/commandes" className="font-semibold"><ShoppingCart className="w-4 h-4 mr-2" /> {t('nav.orders')}</Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link to="/wallet" className="font-semibold"><Wallet className="w-4 h-4 mr-2" /> {t('nav.wallet')}</Link>
-                    </DropdownMenuItem>
                     {!isCustomer && (
                       <DropdownMenuItem asChild>
                         <Link to="/mes-offres" className="font-semibold"><DollarSign className="w-4 h-4 mr-2" /> {t('nav.offers')}</Link>
@@ -705,20 +709,14 @@ const Navbar = () => {
                         <Link to="/abonnements" className="font-semibold"><Bell className="w-4 h-4 mr-2" /> {t('nav.subscriptions')}</Link>
                       </DropdownMenuItem>
                     )}
-                    <DropdownMenuItem asChild>
-                      <Link to="/mes-messages" className="font-semibold"><MessageCircle className="w-4 h-4 mr-2" /> {t('nav.messages')}</Link>
-                    </DropdownMenuItem>
+                    {!isCustomer && <DropdownMenuItem asChild><Link to="/mes-messages" className="font-semibold"><MessageCircle className="w-4 h-4 mr-2" /> {t('nav.messages')}</Link></DropdownMenuItem>}
                     {(isVendor || isEnterprise) && (
                       <DropdownMenuItem asChild>
                         <Link to="/forum" className="font-semibold"><MessageSquare className="w-4 h-4 mr-2" /> {t('nav.forum')}</Link>
                       </DropdownMenuItem>
                     )}
-                    <DropdownMenuItem asChild>
-                      <Link to="/support" className="font-semibold"><Headphones className="w-4 h-4 mr-2" /> Support</Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link to="/parametres" className="font-semibold"><Settings className="w-4 h-4 mr-2" /> {t('nav.settings')}</Link>
-                    </DropdownMenuItem>
+                    {!isCustomer && <DropdownMenuItem asChild><Link to="/support" className="font-semibold"><Headphones className="w-4 h-4 mr-2" /> Support</Link></DropdownMenuItem>}
+                    {!isCustomer && <DropdownMenuItem asChild><Link to="/parametres" className="font-semibold"><Settings className="w-4 h-4 mr-2" /> {t('nav.settings')}</Link></DropdownMenuItem>}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={handleLogout} className="text-red-600 font-bold">
                       <LogOut className="w-4 h-4 mr-2" /> {t('nav.logout')}
@@ -829,14 +827,18 @@ const Navbar = () => {
               </Link>
               {isAuthenticated && (
                 <>
-                  {isCustomer && (
-                    <Link to="/tableau-de-bord" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-purple-500 rounded-lg hover:bg-purple-50 transition-colors" onClick={() => setMobileMenuOpen(false)}>
-                      <BarChart3 className="w-4 h-4" /> Mon espace
-                    </Link>
-                  )}
                   <Link to="/commandes" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}>
                     <ShoppingCart className="w-4 h-4" /> {t('nav.orders')}
                   </Link>
+                  {isCustomer && (
+                    <>
+                      <Link to="/" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}><Home className="w-4 h-4" /> Accueil</Link>
+                      <Link to="/commandes" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}><Truck className="w-4 h-4" /> Suivi des commandes</Link>
+                      <Link to="/wallet" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}><Wallet className="w-4 h-4" /> {t('nav.wallet')}</Link>
+                      <Link to="/mes-messages" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}><MessageCircle className="w-4 h-4" /> {t('nav.messages')}</Link>
+                      <Link to="/parametres" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}><Settings className="w-4 h-4" /> {t('nav.settings')}</Link>
+                    </>
+                  )}
                   {(isVendor || isEnterprise) && (
                     <Link to="/forum" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}>
                       <MessageSquare className="w-4 h-4" /> {t('nav.forum')}

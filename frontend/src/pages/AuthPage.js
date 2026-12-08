@@ -214,7 +214,7 @@ const AuthPage = () => {
         console.log('DEBUG: Redirecting enterprise to /enterprise');
         navigate('/enterprise');
       }
-      else if (result.user.role === 'customer') navigate('/tableau-de-bord');
+      else if (result.user.role === 'customer') navigate('/');
       else navigate(from);
     } else {
       toast.error(result.error || 'Une erreur est survenue');
@@ -241,7 +241,7 @@ const AuthPage = () => {
       else if (result.user.role === 'driver') navigate('/livreur/home');
       else if (result.user.role === 'dropshipper') navigate('/revendeur');
       else if (result.user.role === 'enterprise') navigate('/enterprise');
-      else if (result.user.role === 'customer') navigate('/tableau-de-bord');
+      else if (result.user.role === 'customer') navigate('/');
       else navigate('/');
     } else {
       toast.error(result.error || 'Une erreur est survenue');
@@ -289,7 +289,7 @@ const AuthPage = () => {
       else if (user.role === 'driver') navigate('/livreur/home');
       else if (user.role === 'dropshipper') navigate('/revendeur');
       else if (user.role === 'enterprise') navigate('/enterprise');
-      else if (user.role === 'customer') navigate('/tableau-de-bord');
+      else if (user.role === 'customer') navigate('/');
       else navigate('/');
     }
   };
@@ -331,7 +331,7 @@ const AuthPage = () => {
       else if (user.role === 'driver') navigate('/livreur/home');
       else if (user.role === 'dropshipper') navigate('/revendeur');
       else if (user.role === 'enterprise') navigate('/enterprise');
-      else if (user.role === 'customer') navigate('/tableau-de-bord');
+      else if (user.role === 'customer') navigate('/');
       else navigate('/');
     }
   };
