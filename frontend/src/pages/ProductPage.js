@@ -1032,7 +1032,9 @@ const ProductPage = () => {
                   <p className="font-semibold text-slate-900">{product.subcategory}</p>
                 </div>
               )}
-              {Object.entries(product.custom_attributes || {}).map(([label, value]) => (
+              {Object.entries(product.custom_attributes || {})
+                .filter(([, value]) => value != null && (typeof value !== 'string' || value.trim() !== '') && (!Array.isArray(value) || value.length > 0))
+                .map(([label, value]) => (
                 <div key={label} className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
                   <p className="text-xs text-slate-500 font-medium capitalize">{label.replace(/_/g, ' ')}</p>
                   <p className="font-semibold text-slate-900 truncate">{Array.isArray(value) ? value.join(', ') : String(value)}</p>
