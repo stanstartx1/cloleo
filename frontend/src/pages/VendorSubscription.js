@@ -48,10 +48,10 @@ const VendorSubscription = () => {
   };
 
   const pollPaymentStatus = async (sessionId, attempts = 0) => {
-    const maxAttempts = 10;
+    const maxAttempts = 60;
     
     if (attempts >= maxAttempts) {
-      toast.error('Vérification du paiement expirée. Veuillez contacter le support.');
+      toast.error('Le paiement est toujours en cours. Vous pourrez vérifier votre abonnement un peu plus tard.');
       return;
     }
 
@@ -61,21 +61,21 @@ const VendorSubscription = () => {
       });
       
       if (response.data.payment_status === 'paid') {
-        toast.success('ðŸŽ‰ Abonnement activé avec succès !');
+        toast.success('Abonnement activé avec succès !');
         await refreshUser();
         // Clear URL params
         navigate('/vendeur/abonnement', { replace: true });
         return;
-      } else if (response.data.status === 'expired') {
-        toast.error('Session expirée. Veuillez réessayer.');
+      } else if (['expired', 'failed', 'cancelled'].includes(response.data.payment_status)) {
+        toast.error(response.data.payment_status === 'expired' ? 'Session expirée. Veuillez réessayer.' : 'Paiement annulé ou refusé. Vous pouvez réessayer.');
         return;
       }
 
       // Continue polling
-      setTimeout(() => pollPaymentStatus(sessionId, attempts + 1), 2000);
+      setTimeout(() => pollPaymentStatus(sessionId, attempts + 1), 5000);
     } catch (error) {
       console.error('Error checking payment:', error);
-      setTimeout(() => pollPaymentStatus(sessionId, attempts + 1), 2000);
+      setTimeout(() => pollPaymentStatus(sessionId, attempts + 1), 5000);
     }
   };
 
@@ -93,10 +93,12 @@ const VendorSubscription = () => {
       );
       
       if (response.data.url) {
-        // Redirect to Stripe
+        // Redirect to SasPay hosted checkout
         window.location.href = response.data.url;
       } else if (response.data.redirect) {
         // Free plan - local redirect
+        await refreshUser();
+        toast.success('Plan gratuit activé.');
         navigate(response.data.redirect.replace(window.location.origin, ''));
       }
     } catch (error) {
@@ -268,7 +270,7 @@ const VendorSubscription = () => {
             <div className="bg-white rounded-xl p-6 border">
               <h3 className="font-bold mb-2">Quels moyens de paiement acceptez-vous ?</h3>
               <p className="text-muted-foreground text-sm">
-                Nous acceptons les cartes bancaires (Visa, Mastercard) via notre partenaire Stripe sécurisé.
+                Le paiement des abonnements est traité par SasPay via une page de paiement sécurisée.
               </p>
             </div>
           </div>

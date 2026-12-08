@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 from pathlib import Path
 
@@ -114,6 +114,7 @@ from routes.revendeur import router as revendeur_router
 from core.notification_channels import set_ws_manager, notify_order_parties, notify_user_all_channels
 
 from core.gamification_delivery import add_delivery_points, check_on_time_delivery, update_delivery_streak
+from core.saspay import SasPayError, create_checkout_session as saspay_create_checkout, get_checkout_status as saspay_get_checkout_status
 
 # Set up logging
 logger = logging.getLogger(__name__)
@@ -7494,42 +7495,62 @@ async def delete_subscription_plan(plan_id: str, user: dict = Depends(require_ad
 @api.post("/subscriptions/checkout")
 
 async def subscription_checkout(payload: dict, user: dict = Depends(require_vendor)):
-
     plan_id = payload.get("plan_id", "free")
-
-    origin_url = payload.get("origin_url") or ""
-
     plans = {p["id"]: p for p in await subscription_plans()}
-
     if plan_id not in plans:
-
         raise HTTPException(status_code=400, detail="Plan invalide")
 
-    await db.users.update_one({"id": user["id"]}, {"$set": {"subscription_plan": plan_id, "subscription_expires": None, "updated_at": _utc()}})
+    plan = plans[plan_id]
+    price_fcfa = int(plan.get("price_fcfa") or 0)
+    now = _utc()
+    if price_fcfa <= 0:
+        await db.users.update_one(
+            {"id": user["id"]},
+            {"$set": {"subscription_plan": plan_id, "subscription_expires": None, "updated_at": now}},
+        )
+        await db.vendor_subscriptions.update_one(
+            {"seller_id": user["id"]},
+            {"$set": {"seller_id": user["id"], "plan_id": plan_id, "status": "active", "expires_at": None, "updated_at": now}, "$setOnInsert": {"id": str(uuid.uuid4()), "created_at": now}},
+            upsert=True,
+        )
+        return {"redirect": "/vendeur/abonnement"}
 
-    await db.subscriptions.insert_one(
+    origin_url = (payload.get("origin_url") or "").rstrip("/")
+    allowed_origins = {
+        "https://cloleo.com", "https://www.cloleo.com", "http://cloleo.com", "http://www.cloleo.com",
+        "http://localhost:3000", "http://localhost:3001", "http://localhost:8000",
+        "http://127.0.0.1:3000", "http://127.0.0.1:8000",
+    }
+    if origin_url not in allowed_origins:
+        raise HTTPException(status_code=400, detail="Adresse de retour invalide")
 
-        {
+    local_session_id = str(uuid.uuid4())
+    await db.subscription_payments.insert_one({
+        "id": local_session_id, "seller_id": user["id"], "plan_id": plan_id,
+        "amount_fcfa": price_fcfa, "currency": "XOF", "provider": "saspay",
+        "status": "creating", "created_at": now, "updated_at": now,
+    })
+    try:
+        provider_session = await saspay_create_checkout({
+            "amount": f"{price_fcfa:.2f}", "currency": "XOF", "country": "CI",
+            "description": f"Cloléo - abonnement {plan.get('name', plan_id)} (mensuel)",
+            "customer_email": user.get("email"),
+            "customer_name": user.get("name") or user.get("company_name") or "Vendeur Cloléo",
+            "return_url": f"{origin_url}/vendeur/abonnement?session_id={local_session_id}",
+            "metadata": {"cloleo_session_id": local_session_id, "seller_id": user["id"], "plan_id": plan_id},
+        })
+    except SasPayError as exc:
+        await db.subscription_payments.update_one(
+            {"id": local_session_id},
+            {"$set": {"status": "failed", "failure_reason": str(exc), "updated_at": _utc()}},
+        )
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
-            "id": str(uuid.uuid4()),
-
-            "seller_id": user["id"],
-
-            "plan_id": plan_id,
-
-            "status": "active",
-
-            "created_at": _utc(),
-
-            "updated_at": _utc(),
-
-        }
-
+    await db.subscription_payments.update_one(
+        {"id": local_session_id},
+        {"$set": {"provider_session_id": provider_session["id"], "status": "pending", "updated_at": _utc()}},
     )
-
-    redirect = f"{origin_url}/vendeur/abonnement?session_id={uuid.uuid4()}" if origin_url else "/vendeur/abonnement"
-
-    return {"redirect": redirect}
+    return {"session_id": local_session_id, "url": provider_session["checkout_url"]}
 
 
 
@@ -7537,9 +7558,58 @@ async def subscription_checkout(payload: dict, user: dict = Depends(require_vend
 
 @api.get("/subscriptions/status/{session_id}")
 
-async def subscription_status(session_id: str, user: dict = Depends(get_current_user)):
+async def subscription_status(session_id: str, user: dict = Depends(require_vendor)):
+    payment = await db.subscription_payments.find_one(
+        {"id": session_id, "seller_id": user["id"]}, {"_id": 0}
+    )
+    if not payment:
+        raise HTTPException(status_code=404, detail="Session de paiement introuvable")
+    if payment.get("status") in {"paid", "failed", "expired", "cancelled"}:
+        return {"session_id": session_id, "payment_status": payment["status"], "status": payment["status"]}
+    if not payment.get("provider_session_id"):
+        return {"session_id": session_id, "payment_status": "pending", "status": "creating"}
 
-    return {"session_id": session_id, "payment_status": "paid"}
+    try:
+        provider_status = await saspay_get_checkout_status(payment["provider_session_id"])
+    except SasPayError as exc:
+        raise HTTPException(status_code=503, detail="Impossible de vérifier le paiement auprès de SasPay") from exc
+
+    status = str(provider_status.get("status") or "").upper()
+    transaction_status = str(provider_status.get("transaction_status") or "").upper()
+    if status == "PAID" and transaction_status == "SUCCESS":
+        now = _utc()
+        await db.subscription_payments.update_one(
+            {"id": session_id, "seller_id": user["id"], "status": {"$ne": "paid"}},
+            {"$set": {
+                "status": "paid", "transaction_id": provider_status.get("transaction_id"),
+                "transaction_reference": provider_status.get("transaction_reference"),
+                "expires_at": now + timedelta(days=30), "paid_at": now, "updated_at": now,
+            }},
+        )
+        payment = await db.subscription_payments.find_one({"id": session_id}, {"_id": 0})
+        await db.users.update_one(
+            {"id": user["id"]},
+            {"$set": {"subscription_plan": payment["plan_id"], "subscription_expires": payment["expires_at"], "updated_at": now}},
+        )
+        await db.vendor_subscriptions.update_one(
+            {"seller_id": user["id"]},
+            {"$set": {
+                "seller_id": user["id"], "plan_id": payment["plan_id"], "payment_id": session_id,
+                "status": "active", "expires_at": payment["expires_at"], "updated_at": now,
+            }, "$setOnInsert": {"id": str(uuid.uuid4()), "created_at": now}},
+            upsert=True,
+        )
+        return {"session_id": session_id, "payment_status": "paid", "status": "paid"}
+
+    if status in {"FAILED", "CANCELLED", "EXPIRED"} or transaction_status in {"FAILED", "CANCELLED"}:
+        final_status = "expired" if status == "EXPIRED" else "cancelled" if status == "CANCELLED" else "failed"
+        await db.subscription_payments.update_one(
+            {"id": session_id, "seller_id": user["id"], "status": {"$ne": "paid"}},
+            {"$set": {"status": final_status, "updated_at": _utc()}},
+        )
+        return {"session_id": session_id, "payment_status": final_status, "status": final_status}
+
+    return {"session_id": session_id, "payment_status": "pending", "status": status.lower() or "pending"}
 
 
 
