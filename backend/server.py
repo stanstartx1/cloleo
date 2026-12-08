@@ -1,4 +1,5 @@
 from datetime import datetime, timezone, timedelta
+from decimal import Decimal, InvalidOperation
 
 from pathlib import Path
 
@@ -30,7 +31,7 @@ import time
 
 from dotenv import load_dotenv
 
-from fastapi import Depends, FastAPI, File, HTTPException, UploadFile, WebSocket, WebSocketDisconnect, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, File, HTTPException, UploadFile, WebSocket, WebSocketDisconnect, Request
 from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
 
@@ -115,6 +116,8 @@ from core.notification_channels import set_ws_manager, notify_order_parties, not
 
 from core.gamification_delivery import add_delivery_points, check_on_time_delivery, update_delivery_streak
 from core.saspay import SasPayError, create_checkout_session as saspay_create_checkout, get_checkout_status as saspay_get_checkout_status
+from core.saspay import get_payout_status as saspay_get_payout_status, get_my_rates as saspay_get_my_rates
+from core.order_settlement import record_order_payment, release_order_settlement, NETWORKS_CI
 
 # Set up logging
 logger = logging.getLogger(__name__)
@@ -1364,6 +1367,200 @@ async def upload_multiple(files: list[UploadFile] = File(...), user: dict = Depe
 
 
 
+async def _start_order_saspay_checkout(order: dict, payload: CreateOrder, user: dict):
+    origin = (payload.origin_url or "https://cloleo.com").rstrip("/")
+    allowed = {"https://cloleo.com", "https://www.cloleo.com", "http://localhost:3000", "http://localhost:3001"}
+    if origin not in allowed:
+        raise HTTPException(status_code=400, detail="Adresse de retour invalide")
+    local_session_id = str(uuid.uuid4())
+    await db.order_payments.insert_one({
+        "id": local_session_id, "order_id": order["id"], "customer_id": user["id"],
+        "amount_fcfa": int(order["total_fcfa"]), "currency": "XOF", "provider": "saspay",
+        "status": "creating", "created_at": _utc(), "updated_at": _utc(),
+    })
+    try:
+        session = await saspay_create_checkout({
+            "amount": f"{int(order['total_fcfa']):.2f}", "currency": "XOF", "country": "CI",
+            "fee_charge_mode": "ADD_ON",
+            "description": f"Cloléo - commande {order.get('order_number', order['id'])}",
+            "customer_email": user.get("email"), "customer_name": order.get("customer_name"),
+            "customer_phone": order.get("customer_phone"),
+            "return_url": f"{origin}/suivi/{order['id']}?payment_session={local_session_id}",
+            "metadata": {"cloleo_order_id": order["id"], "cloleo_session_id": local_session_id},
+        })
+    except SasPayError as exc:
+        await db.order_payments.update_one({"id": local_session_id}, {"$set": {"status": "failed", "updated_at": _utc()}})
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    await db.order_payments.update_one({"id": local_session_id}, {"$set": {
+        "provider_session_id": session["id"], "status": "pending", "updated_at": _utc()
+    }})
+    await db.orders.update_one({"id": order["id"]}, {"$set": {
+        "payment_session_id": local_session_id, "payment_provider": "saspay"
+    }})
+    order["payment_session_id"] = local_session_id
+    order["payment_provider"] = "saspay"
+    order["checkout_url"] = session["checkout_url"]
+    return order
+
+
+async def _finalize_saspay_order_payment(payment: dict, transaction_id: str | None):
+    order = await db.orders.find_one({"id": payment["order_id"]}, {"_id": 0})
+    if not order:
+        return "order_missing"
+    now = _utc()
+    if order.get("status") == "cancelled":
+        await db.order_payments.update_one({"id": payment["id"]}, {"$set": {
+            "status": "paid_refund_required", "transaction_id": transaction_id,
+            "paid_at": now, "updated_at": now,
+        }})
+        await db.orders.update_one({"id": order["id"]}, {"$set": {
+            "payment_status": "paid_refund_required", "payment_transaction_id": transaction_id,
+            "payment_confirmed_at": now, "payment_provider": "saspay", "updated_at": now,
+        }})
+        return "paid_refund_required"
+
+    await db.order_payments.update_one({"id": payment["id"], "status": {"$ne": "paid"}}, {"$set": {
+        "status": "paid", "transaction_id": transaction_id, "paid_at": now, "updated_at": now,
+    }})
+    await db.orders.update_one({"id": order["id"], "payment_status": {"$ne": "paid"}}, {"$set": {
+        "payment_status": "paid", "payment_confirmed_at": now,
+        "payment_transaction_id": transaction_id, "payment_provider": "saspay", "updated_at": now,
+    }})
+    related_order_ids = [value for value in [order.get("seller_order_id"), order.get("dropshipper_order_id")] if value]
+    if related_order_ids:
+        await db.orders.update_many({"id": {"$in": related_order_ids}}, {"$set": {
+            "payment_status": "paid", "payment_confirmed_at": now,
+            "payment_transaction_id": transaction_id, "payment_provider": "saspay", "updated_at": now,
+        }})
+    order.update({"payment_status": "paid", "payment_confirmed_at": now,
+                  "payment_transaction_id": transaction_id, "payment_provider": "saspay"})
+    await record_order_payment(order, transaction_id)
+    return "paid"
+
+
+async def _reconcile_saspay_order_payment(payment: dict):
+    if payment.get("status") in {"paid", "paid_refund_required", "failed", "expired", "cancelled"}:
+        return payment.get("status")
+    if not payment.get("provider_session_id"):
+        return "pending"
+    provider = await saspay_get_checkout_status(payment["provider_session_id"])
+    status = str(provider.get("status") or "").upper()
+    transaction_status = str(provider.get("transaction_status") or "").upper()
+    if status == "PAID" and transaction_status == "SUCCESS":
+        amount_value = provider.get("amount", provider.get("requested_amount"))
+        try:
+            amount_matches = amount_value is None or Decimal(str(amount_value)) == Decimal(int(payment.get("amount_fcfa") or 0))
+        except InvalidOperation:
+            amount_matches = False
+        currency = str(provider.get("currency") or payment.get("currency") or "").upper()
+        if not amount_matches or currency != "XOF":
+            logger.error("SasPay session amount/currency mismatch for order payment %s", payment["id"])
+            return "amount_or_currency_mismatch"
+        return await _finalize_saspay_order_payment(payment, provider.get("transaction_id"))
+    if status in {"FAILED", "CANCELLED", "EXPIRED"} or transaction_status in {"FAILED", "CANCELLED"}:
+        final = "expired" if status == "EXPIRED" else "cancelled" if status == "CANCELLED" else "failed"
+        await db.order_payments.update_one({"id": payment["id"], "status": {"$ne": "paid"}}, {"$set": {"status": final, "updated_at": _utc()}})
+        return final
+    return "pending"
+
+
+@api.post("/webhooks/saspay")
+async def saspay_webhook(request: Request):
+    secret = os.getenv("SASPAY_WEBHOOK_SECRET", "").strip()
+    if not secret:
+        raise HTTPException(status_code=503, detail="Webhook SasPay non configuré")
+    raw_body = await request.body()
+    signature = request.headers.get("x-webhook-signature", "")
+    timestamp = request.headers.get("x-webhook-timestamp", "")
+    event_header = request.headers.get("x-webhook-event", "")
+    try:
+        timestamp_value = int(timestamp)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=401, detail="Signature webhook invalide")
+    if abs(int(time.time()) - timestamp_value) > 300:
+        raise HTTPException(status_code=401, detail="Webhook expiré")
+    expected = hmac.new(secret.encode(), timestamp.encode() + b"." + raw_body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, signature):
+        raise HTTPException(status_code=401, detail="Signature webhook invalide")
+    try:
+        event_payload = await request.json()
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="Webhook invalide") from exc
+    event_name = str(event_payload.get("event") or event_header)
+    if event_header and event_name != event_header:
+        raise HTTPException(status_code=400, detail="Événement webhook incohérent")
+    data = event_payload.get("data") or {}
+    metadata = data.get("metadata") or {}
+    session_id = metadata.get("cloleo_session_id")
+    transaction_id = data.get("id")
+
+    if event_name in {"transaction.success", "transaction.failed", "transaction.cancelled"}:
+        payment = await db.order_payments.find_one({"id": session_id}, {"_id": 0}) if session_id else None
+        if payment:
+            if event_name == "transaction.success" and str(data.get("status") or "").upper() == "SUCCESS":
+                try:
+                    event_amount = Decimal(str(data.get("amount") or "0"))
+                except InvalidOperation:
+                    event_amount = Decimal("-1")
+                if str(data.get("currency") or "").upper() != "XOF" or event_amount != Decimal(int(payment.get("amount_fcfa") or 0)):
+                    logger.error("SasPay webhook amount/currency mismatch for order payment %s", payment["id"])
+                    return {"ok": True, "ignored": "amount_or_currency_mismatch"}
+                result = await _finalize_saspay_order_payment(payment, transaction_id)
+                return {"ok": True, "payment_status": result}
+            if event_name != "transaction.success":
+                await db.order_payments.update_one({"id": payment["id"], "status": {"$ne": "paid"}}, {"$set": {
+                    "status": "failed" if event_name == "transaction.failed" else "cancelled", "updated_at": _utc()
+                }})
+
+        if transaction_id:
+            for role in ("seller", "dropshipper", "driver"):
+                updated_payout = await db.order_settlements.update_one(
+                    {f"payouts.{role}.provider_payout_id": transaction_id},
+                    {"$set": {f"payouts.{role}.status": "complete" if event_name == "transaction.success" else "failed",
+                              f"payouts.{role}.provider_status": str(data.get("status") or event_name),
+                              f"payouts.{role}.checked_at": _utc()}},
+                )
+                if updated_payout.matched_count:
+                    matching_settlement = await db.order_settlements.find_one(
+                        {f"payouts.{role}.provider_payout_id": transaction_id}, {"_id": 0}
+                    )
+                    payout_states = [value.get("status") for value in (matching_settlement or {}).get("payouts", {}).values()]
+                    if payout_states and all(value == "complete" for value in payout_states):
+                        await db.order_settlements.update_one(
+                            {"order_id": matching_settlement["order_id"]},
+                            {"$set": {"settlement_status": "payouts_complete", "updated_at": _utc()}},
+                        )
+    return {"ok": True}
+
+
+@api.get("/orders/payment-status/{session_id}")
+async def order_payment_status(session_id: str, user: dict = Depends(get_current_user)):
+    payment = await db.order_payments.find_one(
+        {"id": session_id, "customer_id": user["id"]}, {"_id": 0}
+    )
+    if not payment:
+        raise HTTPException(status_code=404, detail="Session de paiement introuvable")
+    if payment.get("status") in {"paid", "paid_refund_required", "failed", "expired", "cancelled"}:
+        return {"payment_status": payment["status"]}
+    if not payment.get("provider_session_id"):
+        return {"payment_status": "pending"}
+    try:
+        payment_status = await _reconcile_saspay_order_payment(payment)
+    except SasPayError as exc:
+        raise HTTPException(status_code=503, detail="Impossible de vérifier le paiement auprès de SasPay") from exc
+    return {"payment_status": payment_status}
+
+
+@api.get("/delivery/fee")
+async def public_delivery_fee():
+    settings = await db.settings.find_one({"type": "delivery"}, {"_id": 0}) or {}
+    try:
+        fee = max(0, int(settings.get("base_delivery_fee", 1500)))
+    except (TypeError, ValueError):
+        fee = 1500
+    return {"base_delivery_fee": fee, "currency": "XOF"}
+
+
 @api.post("/orders")
 
 async def create_order(payload: CreateOrder, user: dict = Depends(get_current_user)):
@@ -1486,7 +1683,31 @@ async def create_order(payload: CreateOrder, user: dict = Depends(get_current_us
 
 
 
-    delivery_fee = 1500
+    payment_method = "saspay" if payload.payment_method in {"saspay", "mobile_money", "card"} else "cash"
+    delivery_settings = await db.settings.find_one({"type": "delivery"}, {"_id": 0}) or {}
+    try:
+        delivery_fee = max(0, int(delivery_settings.get("base_delivery_fee", 1500)))
+    except (TypeError, ValueError):
+        delivery_fee = 1500
+    vendor_record = await db.users.find_one({"id": seller_id}, {"_id": 0}) if seller_id else {}
+    plan_id_snapshot = (vendor_record or {}).get("subscription_plan", "free")
+    subscription_expiry = (vendor_record or {}).get("subscription_expires")
+    if plan_id_snapshot != "free" and subscription_expiry:
+        try:
+            expiry = subscription_expiry if isinstance(subscription_expiry, datetime) else datetime.fromisoformat(str(subscription_expiry).replace("Z", "+00:00"))
+            if expiry.tzinfo is None:
+                expiry = expiry.replace(tzinfo=timezone.utc)
+            if expiry <= datetime.now(timezone.utc):
+                plan_id_snapshot = "free"
+        except (TypeError, ValueError):
+            # Unknown expiry format: fail conservatively to the free tier.
+            plan_id_snapshot = "free"
+    plan_snapshot = await db.subscription_plans.find_one({"id": plan_id_snapshot, "is_active": True}, {"_id": 0}) or {}
+    default_commissions = {"free": 15, "artisan": 12, "commercant": 10, "entreprise": 8}
+    try:
+        commission_snapshot = max(0, min(100, int(plan_snapshot.get("commission_percent", default_commissions.get(plan_id_snapshot, 15)))))
+    except (TypeError, ValueError):
+        commission_snapshot = 15
 
     total = subtotal + delivery_fee
 
@@ -1513,6 +1734,11 @@ async def create_order(payload: CreateOrder, user: dict = Depends(get_current_us
             original_subtotal = original_price * sum(item["quantity"] for item in order_items)
             dropshipper_subtotal = subtotal
             margin = dropshipper_subtotal - original_subtotal
+            if margin < 0:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Le prix de vente dropshipping doit couvrir le prix fournisseur avant la répartition des gains",
+                )
             dropshipper_share = int(margin * 0.5)
             platform_share = margin - dropshipper_share
             
@@ -1543,7 +1769,7 @@ async def create_order(payload: CreateOrder, user: dict = Depends(get_current_us
                     "seller_earnings_fcfa": original_subtotal,
                 }],
                 "delivery_address": payload.delivery_address.model_dump(),
-                "payment_method": payload.payment_method,
+                "payment_method": payment_method,
                 "payment_status": "pending",
                 "delivery_pin": delivery_pin,  # Store plain text for API access
                 "delivery_pin_hash": delivery_pin_hash,
@@ -1589,7 +1815,7 @@ async def create_order(payload: CreateOrder, user: dict = Depends(get_current_us
                     "subtotal_fcfa": dropshipper_subtotal,
                 }],
                 "delivery_address": payload.delivery_address.model_dump(),
-                "payment_method": payload.payment_method,
+                "payment_method": payment_method,
                 "payment_status": "pending",
                 "delivery_pin": delivery_pin,  # Store plain text for API access
                 "delivery_pin_hash": delivery_pin_hash,
@@ -1623,7 +1849,7 @@ async def create_order(payload: CreateOrder, user: dict = Depends(get_current_us
                 "items": order_items,
                 "delivery_address": payload.delivery_address.model_dump(),
                 "notes": payload.notes,
-                "payment_method": payload.payment_method,
+                "payment_method": payment_method,
                 "payment_status": "pending",
                 "delivery_pin": delivery_pin,  # Store plain text for API access
                 "delivery_pin_hash": delivery_pin_hash,
@@ -1632,6 +1858,11 @@ async def create_order(payload: CreateOrder, user: dict = Depends(get_current_us
                 "subtotal_fcfa": subtotal,
                 "delivery_fee_fcfa": delivery_fee,
                 "total_fcfa": total,
+                "seller_earnings_fcfa": original_subtotal,
+                "dropshipper_earnings_fcfa": dropshipper_share,
+                "platform_share_fcfa": platform_share,
+                "seller_plan_id_snapshot": plan_id_snapshot,
+                "commission_percent_snapshot": commission_snapshot,
                 "status": "pending",
                 "status_history": [{"status": "pending", "note": "Commande créée", "timestamp": _utc()}],
                 "created_at": _utc(),
@@ -1659,8 +1890,12 @@ async def create_order(payload: CreateOrder, user: dict = Depends(get_current_us
             # Manual driver assignment - driver will be assigned after vendor acceptance
             logger.info(f"🔍 [DROP ORDER CREATION] Order created, waiting for vendor acceptance before driver assignment")
 
+            if payment_method == "saspay":
+                return await _start_order_saspay_checkout(main_order, payload, user)
             return main_order
             
+        except HTTPException:
+            raise
         except Exception as e:
             print(f"ERROR in dropshipped order creation: {e}")
             import traceback
@@ -1691,7 +1926,7 @@ async def create_order(payload: CreateOrder, user: dict = Depends(get_current_us
 
         "notes": payload.notes,
 
-        "payment_method": payload.payment_method,
+        "payment_method": payment_method,
 
         "payment_status": "pending",
 
@@ -1707,6 +1942,8 @@ async def create_order(payload: CreateOrder, user: dict = Depends(get_current_us
         "delivery_fee_fcfa": delivery_fee,
 
         "total_fcfa": total,
+        "seller_plan_id_snapshot": plan_id_snapshot,
+        "commission_percent_snapshot": commission_snapshot,
 
         "status": "pending",
 
@@ -1739,6 +1976,8 @@ async def create_order(payload: CreateOrder, user: dict = Depends(get_current_us
     # Driver assignment will happen after vendor accepts the order
     logger.info(f"🔍 [ORDER CREATION] Order created, waiting for vendor acceptance before driver assignment")
 
+    if payment_method == "saspay":
+        return await _start_order_saspay_checkout(order, payload, user)
     return order
 
 
@@ -2230,6 +2469,17 @@ async def vendor_accept_order(order_id: str, user: dict = Depends(get_current_us
     if order["status"] != "pending":
         raise HTTPException(status_code=400, detail="Seules les commandes en attente peuvent être acceptées")
 
+    if order.get("payment_method") == "saspay" and order.get("payment_status") != "paid":
+        payment = await db.order_payments.find_one({"order_id": order_id}, {"_id": 0})
+        if payment:
+            try:
+                await _reconcile_saspay_order_payment(payment)
+            except SasPayError as exc:
+                raise HTTPException(status_code=503, detail="Vérification SasPay indisponible, réessayez") from exc
+        order = await db.orders.find_one(query, {"_id": 0})
+        if not order or order.get("payment_status") != "paid":
+            raise HTTPException(status_code=400, detail="Le paiement SasPay doit être confirmé avant l'acceptation")
+
     # Check if this is a dropshipped order
     is_dropshipped = order.get("is_dropshipped_order", False)
     
@@ -2360,7 +2610,7 @@ async def driver_start_order(order_id: str, user: dict = Depends(require_driver)
             },
         },
     )
-    
+
     # Broadcast order status update via WebSocket
     logger.info(f"📱 [WS DRIVER] Driver {user['id']} accepting assigned order {order_id}")
 
@@ -2631,8 +2881,18 @@ async def driver_start_delivery(order_id: str, user: dict = Depends(require_driv
 
 
 
+async def _release_order_settlement_background(order_id: str):
+    order = await db.orders.find_one({"id": order_id}, {"_id": 0})
+    if not order:
+        return
+    try:
+        await release_order_settlement(order)
+    except SasPayError as exc:
+        logger.error("SasPay payout initiation failed for order %s: %s", order_id, exc)
+
+
 @api.put("/orders/{order_id}/deliver")
-async def driver_deliver_order(order_id: str, user: dict = Depends(require_driver)):
+async def driver_deliver_order(order_id: str, background_tasks: BackgroundTasks, user: dict = Depends(require_driver)):
     """Driver confirms delivery - final validation step"""
     logger.info(f"🚚 [DELIVER] Driver {user['id']} attempting to deliver order {order_id}")
     order = await db.orders.find_one({"id": order_id, "driver_id": user["id"]}, {"_id": 0})
@@ -2680,6 +2940,8 @@ async def driver_deliver_order(order_id: str, user: dict = Depends(require_drive
             },
         },
     )
+
+    background_tasks.add_task(_release_order_settlement_background, order_id)
     
     # Broadcast order status update via WebSocket
     logger.info(f"📱 [WS DRIVER] Driver {user['id']} delivering order {order_id}")
@@ -2715,6 +2977,62 @@ async def driver_deliver_order(order_id: str, user: dict = Depends(require_drive
         await add_delivery_points(seller_id, "fast_preparation", 10)
     
     return {"ok": True, "message": "Livraison confirmée avec succès", "status": "delivered"}
+
+
+@api.get("/admin/order-settlements")
+async def admin_order_settlements(user: dict = Depends(require_admin)):
+    settlements = await db.order_settlements.find({}, {"_id": 0}).sort("created_at", -1).limit(200).to_list(200)
+    return {"settlements": settlements}
+
+
+@api.get("/admin/saspay/rates")
+async def admin_saspay_rates(user: dict = Depends(require_admin)):
+    try:
+        return await saspay_get_my_rates()
+    except SasPayError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@api.post("/admin/order-settlements/{order_id}/retry")
+async def admin_retry_order_settlement(order_id: str, user: dict = Depends(require_admin)):
+    order = await db.orders.find_one({"id": order_id}, {"_id": 0})
+    if not order or order.get("status") != "delivered" or not order.get("delivery_pin_verified"):
+        raise HTTPException(status_code=400, detail="La livraison doit être confirmée par PIN")
+    try:
+        settlement = await release_order_settlement(order)
+    except SasPayError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {"ok": True, "settlement": settlement}
+
+
+@api.post("/admin/order-settlements/{order_id}/refresh")
+async def admin_refresh_order_settlement(order_id: str, user: dict = Depends(require_admin)):
+    settlement = await db.order_settlements.find_one({"order_id": order_id}, {"_id": 0})
+    if not settlement:
+        raise HTTPException(status_code=404, detail="Répartition introuvable")
+    payouts = settlement.get("payouts") or {}
+    all_complete = bool(payouts)
+    for role, payout in payouts.items():
+        provider_id = payout.get("provider_payout_id")
+        if not provider_id:
+            all_complete = False
+            continue
+        try:
+            provider = await saspay_get_payout_status(provider_id)
+        except SasPayError as exc:
+            raise HTTPException(status_code=503, detail="Impossible de vérifier le décaissement auprès de SasPay") from exc
+        status = str(provider.get("status") or "").upper()
+        normalized = "complete" if status in {"SUCCESS", "SUCCEEDED", "COMPLETED", "PAID"} else "failed" if status in {"FAILED", "REJECTED", "CANCELLED"} else "pending"
+        await db.order_settlements.update_one({"order_id": order_id}, {"$set": {
+            f"payouts.{role}.status": normalized,
+            f"payouts.{role}.provider_status": status,
+            f"payouts.{role}.checked_at": _utc(),
+        }})
+        all_complete = all_complete and normalized == "complete"
+    new_status = "payouts_complete" if all_complete else "payouts_pending_confirmation"
+    await db.order_settlements.update_one({"order_id": order_id}, {"$set": {"settlement_status": new_status, "updated_at": _utc()}})
+    updated = await db.order_settlements.find_one({"order_id": order_id}, {"_id": 0})
+    return {"settlement": updated}
 
 
 @api.post("/orders/{order_id}/delivery-proof")
@@ -4830,7 +5148,7 @@ async def admin_delivery_settings(user: dict = Depends(require_admin)):
 
     settings = await db.settings.find_one({"type": "delivery"}, {"_id": 0})
 
-    return settings or {"type": "delivery", "max_active_orders": 5, "auto_assign": False}
+    return settings or {"type": "delivery", "base_delivery_fee": 1500, "max_active_orders": 5, "auto_assign": False}
 
 
 
@@ -7783,6 +8101,8 @@ async def update_profile(payload: dict, user: dict = Depends(get_current_user)):
 
         "city",
         "shop_location_coordinates",
+        "payout_network",
+        "payout_phone",
 
     }
 
@@ -7802,6 +8122,14 @@ async def update_profile(payload: dict, user: dict = Depends(get_current_user)):
             "longitude": longitude,
             "accuracy": coordinates.get("accuracy"),
         }
+
+    if "payout_network" in update and update["payout_network"] not in NETWORKS_CI:
+        raise HTTPException(status_code=400, detail="Réseau mobile money non pris en charge en Côte d'Ivoire")
+    if "payout_phone" in update:
+        digits = re.sub(r"\D", "", str(update["payout_phone"]))
+        if not (len(digits) == 10 or (len(digits) == 13 and digits.startswith("225"))):
+            raise HTTPException(status_code=400, detail="Saisissez un numéro mobile ivoirien à 10 chiffres, avec ou sans +225")
+        update["payout_phone"] = str(update["payout_phone"]).strip()
 
     if not update:
 
@@ -8533,6 +8861,17 @@ async def startup_event():
                 await collection.create_index(keys)
             except Exception:
                 pass
+
+        settlement_index_specs = [
+            (db.order_settlements, [("order_id", 1)], {"unique": True}),
+            (db.order_payments, [("id", 1)], {"unique": True}),
+            (db.order_payments, [("provider_session_id", 1)], {"unique": True, "sparse": True}),
+        ]
+        for collection, keys, options in settlement_index_specs:
+            try:
+                await collection.create_index(keys, **options)
+            except Exception as exc:
+                logger.error("Unable to create settlement index %s: %s", keys, exc)
 
         print("✅ Index de recherche créés avec succès")
 

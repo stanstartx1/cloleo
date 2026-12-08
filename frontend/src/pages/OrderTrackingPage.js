@@ -98,6 +98,38 @@ const OrderTrackingPage = () => {
   const previousStatusRef = useRef(null);
   const pinNotifiedRef = useRef(null); // Store the PIN that was notified
 
+  useEffect(() => {
+    const sessionId = new URLSearchParams(window.location.search).get('payment_session');
+    if (!sessionId || !token) return undefined;
+    let active = true;
+    let finished = false;
+    const checkPayment = async () => {
+      if (!active || finished) return;
+      try {
+        const response = await axios.get(`${API}/orders/payment-status/${encodeURIComponent(sessionId)}`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const status = response.data?.payment_status;
+        if (status === 'paid') {
+          finished = true;
+          setOrder(prev => prev ? { ...prev, payment_status: 'paid' } : prev);
+          toast.success('Paiement confirmé par SasPay');
+        } else if (status === 'paid_refund_required') {
+          finished = true;
+          toast.error('Paiement reçu après annulation. Le support doit traiter le remboursement.');
+        } else if (['failed', 'expired', 'cancelled'].includes(status)) {
+          finished = true;
+          toast.error('Le paiement n’a pas abouti. Vous pouvez réessayer depuis votre commande.');
+        }
+      } catch (error) {
+        console.warn('Vérification du paiement SasPay temporairement indisponible');
+      }
+    };
+    checkPayment();
+    const timer = window.setInterval(checkPayment, 5000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [token]);
+
   // Handle contact driver - open delivery conversation in floating chat
   const handleContactDriver = useCallback(async () => {
     if (!orderId) return;

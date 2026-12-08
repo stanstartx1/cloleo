@@ -2,6 +2,7 @@
 
 import os
 from urllib.parse import quote, urlparse
+import uuid
 
 import httpx
 
@@ -31,12 +32,13 @@ def _configuration():
 
 async def _request(method: str, path: str, **kwargs):
     api_root, api_key = _configuration()
+    extra_headers = kwargs.pop("headers", {})
     try:
         async with httpx.AsyncClient(timeout=20) as client:
             response = await client.request(
                 method,
                 f"{api_root}{path}",
-                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json", **extra_headers},
                 **kwargs,
             )
     except httpx.HTTPError as exc:
@@ -69,4 +71,28 @@ async def get_checkout_status(provider_session_id: str) -> dict:
         "GET",
         f"/checkout-sessions/{quote(provider_session_id, safe='')}/status/",
     )
+    return response.get("data", response) if isinstance(response, dict) else {}
+
+
+async def create_payout(payload: dict, idempotency_key: str) -> dict:
+    """Create one idempotent mobile-money payout from the merchant wallet."""
+    response = await _request(
+        "POST",
+        "/payouts/initialize/",
+        json=payload,
+        headers={"Idempotency-Key": idempotency_key or str(uuid.uuid4())},
+    )
+    payout = response.get("data", response) if isinstance(response, dict) else {}
+    if not payout.get("id"):
+        raise SasPayError("SasPay n'a pas confirmé la création du décaissement")
+    return payout
+
+
+async def get_payout_status(payout_id: str) -> dict:
+    response = await _request("GET", f"/payouts/{quote(payout_id, safe='')}/verify/")
+    return response.get("data", response) if isinstance(response, dict) else {}
+
+
+async def get_my_rates() -> dict:
+    response = await _request("GET", "/pricing/my-rates/")
     return response.get("data", response) if isinstance(response, dict) else {}

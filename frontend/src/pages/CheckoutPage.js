@@ -36,6 +36,7 @@ const CheckoutPage = () => {
   const [locatingUser, setLocatingUser] = useState(false);
   const [showLoginDialog, setShowLoginDialog] = useState(false);
   const [mapboxLoaded, setMapboxLoaded] = useState(false);
+  const [deliveryFee, setDeliveryFee] = useState(1500);
   
   const [formData, setFormData] = useState({
     name: user?.name || '',
@@ -69,6 +70,12 @@ const CheckoutPage = () => {
   // Fetch cart
   useEffect(() => {
     fetchCart();
+  }, []);
+
+  useEffect(() => {
+    axios.get(`${API}/delivery/fee`)
+      .then((response) => setDeliveryFee(Number(response.data?.base_delivery_fee) || 0))
+      .catch(() => {});
   }, []);
 
   const initMap = (mapboxgl) => {
@@ -207,13 +214,19 @@ const CheckoutPage = () => {
           longitude: formData.longitude
         },
         payment_method: formData.paymentMethod,
-        notes: formData.notes
+        notes: formData.notes,
+        origin_url: window.location.origin
       };
       
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
       const response = await axios.post(`${API}/orders`, orderData, { headers });
       
       const orderId = response.data.id;
+
+      if (response.data.checkout_url) {
+        window.location.assign(response.data.checkout_url);
+        return;
+      }
       
       // Clear cart immediately
       await clearCart();
@@ -404,21 +417,21 @@ const CheckoutPage = () => {
                   
                   <button
                     type="button"
-                    onClick={() => setFormData({ ...formData, paymentMethod: 'card' })}
+                    onClick={() => setFormData({ ...formData, paymentMethod: 'saspay' })}
                     className={`p-4 rounded-xl border-2 text-left transition-all ${
-                      formData.paymentMethod === 'card' 
+                      formData.paymentMethod === 'saspay'
                         ? 'border-primary bg-primary/5' 
                         : 'border-gray-200 hover:border-gray-300'
                     }`}
-                    data-testid="payment-card"
+                    data-testid="payment-saspay"
                   >
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
                         ??
                       </div>
                       <div>
-                        <p className="font-medium">{t('checkout.card')}</p>
-                        <p className="text-sm text-muted-foreground">Visa, Mastercard</p>
+                        <p className="font-medium">Mobile Money sécurisé</p>
+                        <p className="text-sm text-muted-foreground">Paiement SasPay avant préparation</p>
                       </div>
                     </div>
                   </button>
@@ -477,11 +490,11 @@ const CheckoutPage = () => {
                     <span className="text-muted-foreground flex items-center gap-1">
                       <Truck className="w-4 h-4" /> {t('commerce.delivery')}
                     </span>
-                    <span>{formatPrice(1000)}</span>
+                    <span>{formatPrice(deliveryFee)}</span>
                   </div>
                   <div className="flex justify-between font-bold text-lg border-t pt-3">
                     <span>Total</span>
-                    <span className="text-primary">{formatPrice(cart.total_fcfa + 1000)}</span>
+                    <span className="text-primary">{formatPrice(cart.total_fcfa + deliveryFee)}</span>
                   </div>
                 </div>
                 

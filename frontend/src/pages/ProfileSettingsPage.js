@@ -35,7 +35,9 @@ const ProfileSettingsPage = () => {
     shop_description: user?.shop_description || '',
     location: user?.location || '',
     city: user?.city || '',
-    shop_location_coordinates: user?.shop_location_coordinates || null
+    shop_location_coordinates: user?.shop_location_coordinates || null,
+    payout_network: user?.payout_network || '',
+    payout_phone: user?.payout_phone || ''
   });
 
   const [passwordData, setPasswordData] = useState({
@@ -338,6 +340,41 @@ const ProfileSettingsPage = () => {
                       />
                     </div>
                   </div>
+
+                  {['vendor', 'dropshipper', 'revendeur', 'enterprise', 'driver'].includes(user?.role) && (
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5 space-y-4">
+                      <div>
+                        <h3 className="font-semibold text-slate-900">Compte Mobile Money pour les versements</h3>
+                        <p className="text-sm text-slate-600 mt-1">Les gains sont retenus jusqu’à la livraison validée par PIN, puis versés automatiquement. Choisissez le réseau exact du numéro.</p>
+                      </div>
+                      <div className="grid md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <label className="text-sm font-medium text-gray-700">Réseau</label>
+                          <select
+                            value={profileData.payout_network}
+                            onChange={(e) => setProfileData(prev => ({ ...prev, payout_network: e.target.value }))}
+                            className="h-12 w-full rounded-md border border-input bg-background px-3 text-sm"
+                          >
+                            <option value="">Sélectionner le réseau</option>
+                            <option value="orange_ci">Orange Money</option>
+                            <option value="mtn_ci">MTN MoMo</option>
+                            <option value="moov_ci">Moov Money</option>
+                            <option value="wave_ci">Wave</option>
+                          </select>
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-sm font-medium text-gray-700">Numéro de réception</label>
+                          <Input
+                            value={profileData.payout_phone}
+                            onChange={(e) => setProfileData(prev => ({ ...prev, payout_phone: e.target.value }))}
+                            placeholder="+225 07 00 00 00 00"
+                            className="h-12"
+                          />
+                        </div>
+                      </div>
+                      <p className="text-xs text-slate-500">Vérifiez attentivement le numéro et le réseau. Les frais de transfert SasPay sont ajoutés au débit marchand afin que le montant affiché vous soit versé.</p>
+                    </div>
+                  )}
 
                   {/* Vendor/Dropshipper specific fields */}
                   {['vendor', 'dropshipper', 'enterprise'].includes(user?.role) && (

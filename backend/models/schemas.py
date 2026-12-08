@@ -124,6 +124,7 @@ class CreateOrder(BaseModel):
     items: List[dict]
     delivery_address: OrderAddress
     payment_method: str = "cash"
+    origin_url: Optional[str] = None
     notes: Optional[str] = None
 
 

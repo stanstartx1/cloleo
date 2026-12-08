@@ -34,6 +34,7 @@ const QuickCheckoutModal = ({ product, quantity: initialQuantity = 1, onClose, o
   const [locatingUser, setLocatingUser] = useState(false);
   const [step, setStep] = useState(1); // 1: Confirm product, 2: Address, 3: Success
   const [mapboxLoaded, setMapboxLoaded] = useState(false);
+  const [deliveryFee, setDeliveryFee] = useState(1500);
   
   const [formData, setFormData] = useState({
     name: user?.name || '',
@@ -49,8 +50,13 @@ const QuickCheckoutModal = ({ product, quantity: initialQuantity = 1, onClose, o
 
   const displayPrice = product.promo_price_fcfa || product.price_fcfa;
   const totalPrice = displayPrice * quantity;
-  const deliveryFee = 1500; // Fixed delivery fee
   const grandTotal = totalPrice + deliveryFee;
+
+  useEffect(() => {
+    axios.get(`${API}/delivery/fee`)
+      .then((response) => setDeliveryFee(Number(response.data?.base_delivery_fee) || 0))
+      .catch(() => {});
+  }, []);
 
   // Load Mapbox (only once)
   useEffect(() => {
@@ -188,6 +194,7 @@ const QuickCheckoutModal = ({ product, quantity: initialQuantity = 1, onClose, o
         },
         payment_method: formData.paymentMethod,
         notes: formData.notes,
+        origin_url: window.location.origin,
         is_direct_purchase: true
       };
       
@@ -196,6 +203,10 @@ const QuickCheckoutModal = ({ product, quantity: initialQuantity = 1, onClose, o
       });
       
       const orderId = response.data.id;
+      if (response.data.checkout_url) {
+        window.location.assign(response.data.checkout_url);
+        return;
+      }
       setOrderId(orderId);
       setOrderPlaced(true);
       setStep(3);
@@ -410,15 +421,15 @@ const QuickCheckoutModal = ({ product, quantity: initialQuantity = 1, onClose, o
             <p className="font-medium text-sm">Paiement à la livraison</p>
           </button>
           <button
-            onClick={() => setFormData(prev => ({ ...prev, paymentMethod: 'mobile_money' }))}
+            onClick={() => setFormData(prev => ({ ...prev, paymentMethod: 'saspay' }))}
             className={`p-4 rounded-xl border-2 transition-all ${
-              formData.paymentMethod === 'mobile_money'
+              formData.paymentMethod === 'saspay'
                 ? 'border-orange-500 bg-orange-50'
                 : 'border-gray-200 hover:border-gray-300'
             }`}
           >
             <img src="/mobile.jpeg" alt="Mobile Money" className="w-6 h-6 mx-auto mb-2 object-contain" />
-            <p className="font-medium text-sm">Mobile Money</p>
+            <p className="font-medium text-sm">Mobile Money sécurisé SasPay</p>
           </button>
         </div>
       </div>
