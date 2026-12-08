@@ -34,7 +34,8 @@ const ProfileSettingsPage = () => {
     shop_name: user?.shop_name || '',
     shop_description: user?.shop_description || '',
     location: user?.location || '',
-    city: user?.city || ''
+    city: user?.city || '',
+    shop_location_coordinates: user?.shop_location_coordinates || null
   });
 
   const [passwordData, setPasswordData] = useState({
@@ -70,6 +71,29 @@ const ProfileSettingsPage = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const captureShopLocation = () => {
+    if (!navigator.geolocation) {
+      toast.error('La géolocalisation n’est pas disponible sur cet appareil');
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setProfileData((previous) => ({
+          ...previous,
+          shop_location_coordinates: {
+            latitude: coords.latitude,
+            longitude: coords.longitude,
+            accuracy: coords.accuracy,
+          },
+        }));
+        toast.success('Position GPS de la boutique ajoutée. Enregistrez le profil pour la partager avec les livreurs.');
+      },
+      () => toast.error('Position non récupérée. Autorisez la géolocalisation puis réessayez.'),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
   };
 
   const handlePasswordChange = async (e) => {
@@ -316,7 +340,7 @@ const ProfileSettingsPage = () => {
                   </div>
 
                   {/* Vendor/Dropshipper specific fields */}
-                  {(user?.role === 'vendor' || user?.role === 'dropshipper') && (
+                  {['vendor', 'dropshipper', 'enterprise'].includes(user?.role) && (
                     <div className="border-t pt-6 space-y-4">
                       <h3 className="font-semibold flex items-center gap-2">
                         <Store className="w-5 h-5 text-orange-500" />
@@ -342,10 +366,27 @@ const ProfileSettingsPage = () => {
                           </label>
                           <Input
                             value={profileData.location}
-                            onChange={(e) => setProfileData(prev => ({ ...prev, location: e.target.value }))}
+                            onChange={(e) => setProfileData(prev => ({ ...prev, location: e.target.value, shop_location_coordinates: null }))}
                             placeholder="Cocody, Abidjan"
                             className="h-12"
                           />
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border border-orange-100 bg-orange-50 p-4">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                          <div>
+                            <p className="font-medium text-slate-900">Point de retrait GPS</p>
+                            <p className="text-sm text-slate-600">
+                              {profileData.shop_location_coordinates
+                                ? `Position enregistrée (précision ±${Math.round(profileData.shop_location_coordinates.accuracy || 0)} m)`
+                                : 'Depuis votre boutique, ajoutez sa position exacte pour guider le livreur avant la récupération du colis.'}
+                            </p>
+                          </div>
+                          <Button type="button" variant="outline" onClick={captureShopLocation} className="shrink-0">
+                            <MapPin className="mr-2 h-4 w-4" />
+                            Définir le point de retrait
+                          </Button>
                         </div>
                       </div>
 

@@ -67,6 +67,9 @@ const OrderTrackingPage = () => {
     trackingData,
     route: deliveryRoute,
     progress: deliveryProgress,
+    pickupLocation,
+    routeTarget,
+    routePhase: trackingRoutePhase,
     refresh: refreshTracking
   } = useDeliveryTracking(orderId, token);
 
@@ -394,10 +397,28 @@ const OrderTrackingPage = () => {
   }, [isConnected, fetchOrder]);
 
   // Calculate customer location for map
-  const customerLocation = order?.delivery_address ? {
-    latitude: order.delivery_address.latitude || 5.3599,
-    longitude: order.delivery_address.longitude || -4.0083
-  } : null;
+  const customerLatitude = Number(order?.delivery_address?.latitude);
+  const customerLongitude = Number(order?.delivery_address?.longitude);
+  const hasCustomerCoordinates = order?.delivery_address?.latitude != null && order?.delivery_address?.longitude != null;
+  const customerLocation = hasCustomerCoordinates && Number.isFinite(customerLatitude) && Number.isFinite(customerLongitude)
+    ? { latitude: customerLatitude, longitude: customerLongitude }
+    : null;
+  const liveDriverLocation = realtimeDriverLocation || driverLocation || trackingData?.driver_location || null;
+  const routePhase = ['assigned', 'accepted'].includes(order?.status)
+    ? 'pickup'
+    : ['picked_up', 'in_transit'].includes(order?.status)
+    ? 'delivery'
+    : trackingRoutePhase;
+  const activeRouteTarget = routePhase === 'pickup'
+    ? pickupLocation
+    : routePhase === 'delivery'
+    ? trackingData?.destination
+    : routeTarget;
+  const trackingStageLabel = routePhase === 'pickup'
+    ? 'Le livreur se dirige vers le vendeur pour récupérer le colis'
+    : routePhase === 'delivery'
+    ? 'Le colis est récupéré : le livreur se dirige vers vous'
+    : null;
 
   const getStatusProgress = () => {
     return ORDER_STATUSES[order?.status]?.progress || 0;
@@ -473,26 +494,37 @@ const OrderTrackingPage = () => {
                 <MapPin className="w-5 h-5 text-primary" />
                 Suivi en direct
               </h2>
+              {trackingStageLabel && (
+                <p className="mt-2 text-sm text-slate-600" aria-live="polite">{trackingStageLabel}</p>
+              )}
             </div>
             
             <MapboxMap
-              driverLocation={driverLocation}
+              driverLocation={liveDriverLocation}
               customerLocation={customerLocation}
-              showRoute={!!customerLocation && ['assigned', 'accepted', 'picked_up', 'in_transit'].includes(order?.status)}
-              height="400px"
+              pickupLocation={pickupLocation}
+              routeTarget={activeRouteTarget}
+              routePhase={routePhase}
+              showRoute={Boolean(liveDriverLocation && activeRouteTarget && ['assigned', 'accepted', 'picked_up', 'in_transit'].includes(order?.status))}
+              height="min(55vh, 460px)"
               mapType="streets"
-              followDriver={['assigned', 'accepted', 'picked_up', 'in_transit'].includes(order?.status)}
+              followDriver={false}
               driverVehicleType={order?.driver_vehicle_type || null}
               routeGeometry={deliveryRoute?.geometry}
-              progressPercent={deliveryProgress?.progress_percent || 0}
             />
             
             {/* Legend */}
-            <div className="p-4 bg-gray-50 flex items-center gap-6 text-sm">
-              <div className="flex items-center gap-2">
+            <div className="p-4 bg-gray-50 flex flex-wrap items-center gap-3 sm:gap-6 text-sm">
+              {customerLocation && <div className="flex items-center gap-2">
                 <div className="w-8 h-8 bg-red-500 rounded-full flex items-center justify-center text-white text-lg">👤</div>
-                <span>Votre position</span>
-              </div>
+                <span>Adresse de livraison</span>
+              </div>}
+              {pickupLocation && (
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 bg-orange-500 rounded-full flex items-center justify-center text-white text-lg">📦</div>
+                  <span>Retrait vendeur</span>
+                </div>
+              )}
               {order.driver_id && (
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center text-white text-lg">
@@ -504,29 +536,28 @@ const OrderTrackingPage = () => {
             </div>
 
             {/* Progress Indicator */}
-            {deliveryProgress && ['accepted', 'picked_up', 'in_transit'].includes(order?.status) && (
+            {routePhase && (
               <div className="p-4 bg-blue-50 border-t">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium text-blue-900">Progression de la livraison</span>
-                  <span className="text-sm font-bold text-blue-600">{Math.round(deliveryProgress.progress_percent)}%</span>
-                </div>
-                <div className="w-full bg-blue-200 rounded-full h-2 mb-3">
-                  <div
-                    className="bg-blue-600 h-2 rounded-full transition-all duration-500"
-                    style={{ width: `${deliveryProgress.progress_percent}%` }}
-                  />
-                </div>
-                <div className="flex items-center gap-4 text-sm text-blue-800">
-                  {deliveryProgress.distance_remaining_km !== null && (
+                <p className="text-sm font-semibold text-blue-900 mb-2">
+                  {routePhase === 'pickup' ? 'Prochaine étape : récupération du colis' : 'Prochaine étape : votre adresse'}
+                </p>
+                {routePhase === 'pickup' && !pickupLocation && (
+                  <p className="text-sm text-blue-800 mb-2">Le vendeur n’a pas encore partagé de position GPS. La carte affichera l’itinéraire dès qu’elle sera disponible.</p>
+                )}
+                {deliveryRoute?.fallback && (
+                  <p className="text-sm text-blue-800 mb-2">Itinéraire indicatif en ligne droite : le calcul routier est temporairement indisponible.</p>
+                )}
+                <div className="flex flex-wrap items-center gap-4 text-sm text-blue-800">
+                  {deliveryProgress?.distance_remaining_km != null && (
                     <div className="flex items-center gap-1">
                       <MapPin className="w-4 h-4" />
-                      <span>{deliveryProgress.distance_remaining_km} km restants</span>
+                      <span>{deliveryProgress.distance_remaining_km} km jusqu’à {routePhase === 'pickup' ? 'au vendeur' : 'vous'}</span>
                     </div>
                   )}
-                  {deliveryProgress.eta_minutes !== null && (
+                  {deliveryProgress?.eta_minutes != null && (
                     <div className="flex items-center gap-1">
                       <Clock className="w-4 h-4" />
-                      <span>ETA: {Math.round(deliveryProgress.eta_minutes)} min</span>
+                      <span>Arrivée estimée : {deliveryProgress.eta_minutes} min</span>
                     </div>
                   )}
                 </div>

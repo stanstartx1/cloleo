@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Loader2, MapPin } from 'lucide-react';
 import { loadMapbox } from '../utils/mapboxLoader';
-import { DEFAULT_MAP_CENTER, fitToLocations, setRouteLine, toLngLat, upsertMarker, createDriverMarker, createCustomerMarker } from '../utils/mapboxMap';
+import { DEFAULT_MAP_CENTER, createMarkerElement, fitToLocations, toLngLat, upsertMarker, createDriverMarker, createCustomerMarker } from '../utils/mapboxMap';
 
 const getMapStyle = (mapType) => {
   if (mapType === 'satellite' || mapType === 'hybrid') return 'mapbox://styles/mapbox/satellite-streets-v12';
@@ -12,6 +12,9 @@ const getMapStyle = (mapType) => {
 const MapboxMap = ({
   driverLocation,
   customerLocation,
+  pickupLocation = null,
+  routeTarget = null,
+  routePhase = null,
   showRoute = false,
   height = '300px',
   className = '',
@@ -19,19 +22,19 @@ const MapboxMap = ({
   followDriver = false,
   driverVehicleType = null, // Updated prop name
   routeGeometry = null, // New prop for OSRM route geometry
-  progressPercent = 0, // New prop for progress
 }) => {
   const mapRef = useRef(null);
   const mapInstance = useRef(null);
   const mapboxRef = useRef(null);
   const driverMarkerRef = useRef(null);
   const customerMarkerRef = useRef(null);
+  const pickupMarkerRef = useRef(null);
   const routeSourceRef = useRef(null);
+  const lastFitKeyRef = useRef(null);
   const [mapReady, setMapReady] = useState(false);
   const [error, setError] = useState(null);
   const previousDriverLocation = useRef(null);
   const previousCustomerLocation = useRef(null);
-  const previousShowRoute = useRef(false);
 
   useEffect(() => {
     loadMapbox()
@@ -46,9 +49,11 @@ const MapboxMap = ({
     if (!mapReady || !mapRef.current || mapInstance.current) return;
 
     try {
-      const center = driverLocation?.latitude
+      const center = driverLocation?.latitude != null && driverLocation?.longitude != null
         ? toLngLat(driverLocation)
-        : customerLocation?.latitude
+        : routeTarget?.latitude != null && routeTarget?.longitude != null
+        ? toLngLat(routeTarget)
+        : customerLocation?.latitude != null && customerLocation?.longitude != null
         ? toLngLat(customerLocation)
         : toLngLat(DEFAULT_MAP_CENTER);
 
@@ -67,14 +72,14 @@ const MapboxMap = ({
       console.error('Mapbox init error:', err);
       setError('Erreur initialisation carte');
     }
-  }, [mapReady, mapType, driverLocation, customerLocation]);
+  }, [mapReady, mapType, driverLocation, customerLocation, routeTarget]);
 
   useEffect(() => {
     initializeMap();
   }, [initializeMap]);
 
   useEffect(() => {
-    if (!mapInstance.current || !driverLocation?.latitude) return;
+    if (!mapInstance.current || driverLocation?.latitude == null || driverLocation?.longitude == null) return;
 
     // Skip if location hasn't changed significantly
     if (previousDriverLocation.current) {
@@ -96,20 +101,19 @@ const MapboxMap = ({
       title: 'Livreur',
     });
 
-    // Always center map on driver location for better visibility
-    if (driverLocation?.latitude && driverLocation?.longitude) {
+    // Keep the camera calm unless this map explicitly follows the driver.
+    if (followDriver && driverLocation?.latitude && driverLocation?.longitude) {
       mapInstance.current.easeTo({
         center: toLngLat(driverLocation),
-        zoom: 14,
-        duration: 500,
+        duration: 700,
       });
     }
 
     previousDriverLocation.current = driverLocation;
-  }, [driverLocation, followDriver, driverVehicleType, customerLocation]);
+  }, [driverLocation, followDriver, driverVehicleType]);
 
   useEffect(() => {
-    if (!mapInstance.current || !customerLocation?.latitude) return;
+    if (!mapInstance.current || customerLocation?.latitude == null || customerLocation?.longitude == null) return;
 
     // Skip if location hasn't changed significantly
     if (previousCustomerLocation.current) {
@@ -135,9 +139,20 @@ const MapboxMap = ({
   }, [customerLocation]);
 
   useEffect(() => {
-    if (!mapInstance.current || !showRoute || !driverLocation?.latitude || !customerLocation?.latitude) return;
+    if (!mapInstance.current || pickupLocation?.latitude == null || pickupLocation?.longitude == null) return;
+    const pickupElement = createMarkerElement('#f97316', pickupLocation.name || 'Point de retrait', 'normal', false, '📦');
+    upsertMarker(mapboxRef.current, mapInstance.current, pickupMarkerRef, pickupLocation, {
+      element: pickupElement,
+      color: '#f97316',
+      title: pickupLocation.name || 'Point de retrait',
+    });
+  }, [pickupLocation]);
 
-    console.log('🗺️ [MAP] Drawing route from driver to customer:', driverLocation, customerLocation);
+  useEffect(() => {
+    const target = routeTarget || (routePhase === 'pickup' ? null : customerLocation);
+    if (!mapInstance.current || !showRoute || driverLocation?.latitude == null || driverLocation?.longitude == null || target?.latitude == null || target?.longitude == null) return;
+
+    console.log('🗺️ [MAP] Drawing route from driver to target:', routePhase, driverLocation, target);
     console.log('🗺️ [MAP] Route geometry available:', !!routeGeometry);
 
     const drawRoute = () => {
@@ -150,58 +165,45 @@ const MapboxMap = ({
       try {
         const map = mapInstance.current;
 
-        // Remove existing route layer and source
-        if (map.getLayer('delivery-route')) {
-          map.removeLayer('delivery-route');
+        const routeData = {
+          type: 'Feature',
+          properties: {},
+          geometry: routeGeometry || {
+            type: 'LineString',
+            coordinates: [toLngLat(driverLocation), toLngLat(target)],
+          },
+        };
+        const routeSource = map.getSource('delivery-route');
+        if (routeSource) {
+          routeSource.setData(routeData);
+        } else {
+          map.addSource('delivery-route', { type: 'geojson', data: routeData });
         }
-        if (map.getSource('delivery-route')) {
-          map.removeSource('delivery-route');
-        }
 
-        if (routeGeometry) {
-          // Use OSRM route geometry if available
-          console.log('🗺️ [MAP] Using OSRM route geometry');
-
-          // Add route source with OSRM geometry
-          map.addSource('delivery-route', {
-            type: 'geojson',
-            data: {
-              type: 'Feature',
-              properties: {},
-              geometry: routeGeometry
-            }
-          });
-
-          // Add route layer
+        if (!map.getLayer('delivery-route')) {
           map.addLayer({
             id: 'delivery-route',
             type: 'line',
             source: 'delivery-route',
-            layout: {
-              'line-join': 'round',
-              'line-cap': 'round'
-            },
-            paint: {
-              'line-color': '#3b82f6',
-              'line-width': 5,
-              'line-opacity': 0.8
-            }
+            layout: { 'line-join': 'round', 'line-cap': 'round' },
+            paint: { 'line-color': '#3b82f6', 'line-width': 5, 'line-opacity': 0.8 },
           });
-
-          routeSourceRef.current = true;
-          console.log('🗺️ [MAP] OSRM route drawn successfully');
-        } else {
-          // Fallback to straight line
-          console.log('🗺️ [MAP] Using straight line fallback');
-          setRouteLine(mapInstance.current, 'delivery-route', driverLocation, customerLocation);
-          routeSourceRef.current = true;
         }
 
+        routeSourceRef.current = true;
+
         console.log('🗺️ [MAP] Fitting to locations');
-        fitToLocations(mapboxRef.current, mapInstance.current, [driverLocation, customerLocation], {
-          padding: { top: 50, bottom: 50, left: 50, right: 50 },
-          maxZoom: 16,
-        });
+        const fitKey = routePhase || 'delivery-route';
+        if (lastFitKeyRef.current !== fitKey) {
+          const cameraLocations = routePhase === 'pickup'
+            ? [driverLocation, target, customerLocation].filter(Boolean)
+            : [driverLocation, target];
+          fitToLocations(mapboxRef.current, mapInstance.current, cameraLocations, {
+            padding: { top: 56, bottom: 56, left: 56, right: 56 },
+            maxZoom: 15,
+          });
+          lastFitKeyRef.current = fitKey;
+        }
       } catch (error) {
         console.error('🗺️ [MAP] Error drawing route:', error);
       }
@@ -217,12 +219,11 @@ const MapboxMap = ({
     }, 100);
 
     // Update previous values
-    previousShowRoute.current = showRoute;
     previousDriverLocation.current = driverLocation;
     previousCustomerLocation.current = customerLocation;
 
     return () => clearTimeout(timeoutId);
-  }, [driverLocation, customerLocation, showRoute, routeGeometry]);
+  }, [driverLocation, customerLocation, routeTarget, routePhase, showRoute, routeGeometry]);
 
   // Clean up route when showRoute becomes false
   useEffect(() => {
@@ -235,6 +236,7 @@ const MapboxMap = ({
           mapInstance.current.removeSource('delivery-route');
         }
         routeSourceRef.current = false;
+        lastFitKeyRef.current = null;
         console.log('🗺️ [MAP] Route removed');
       } catch (error) {
         console.warn('Error removing route:', error);

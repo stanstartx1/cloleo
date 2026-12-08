@@ -35,6 +35,7 @@ import MediaImg from '../components/MediaImg';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, PieChart, Pie, Cell } from 'recharts';
 
 import MapboxMap from '../components/MapboxMap';
+import { useDeliveryTracking } from '../hooks/useDeliveryTracking';
 
 import MessagesSection from '../components/MessagesSection';
 
@@ -139,6 +140,14 @@ const VendorDashboard = () => {
   const [subscriptionPlans, setSubscriptionPlans] = useState([]);
 
   const [selectedOrder, setSelectedOrder] = useState(null);
+
+  const {
+    trackingData: selectedTrackingData,
+    driverLocation: selectedTrackingDriver,
+    pickupLocation: selectedPickupLocation,
+    destination: selectedDeliveryDestination,
+    route: selectedDeliveryRoute,
+  } = useDeliveryTracking(selectedOrder?.id, token);
 
   const [driverLocation, setDriverLocation] = useState(null);
 
@@ -896,13 +905,24 @@ const VendorDashboard = () => {
 
 
 
-  const selectedDriverLocation = driverLocation || (selectedOrder?.driver_live_location ? {
+  const selectedDriverLocation = driverLocation || selectedTrackingDriver || (selectedOrder?.driver_live_location ? {
 
     latitude: selectedOrder.driver_live_location.latitude,
 
     longitude: selectedOrder.driver_live_location.longitude
 
   } : null);
+
+  const selectedRoutePhase = selectedTrackingData?.route_phase || (['assigned', 'accepted'].includes(selectedOrder?.status)
+    ? 'pickup'
+    : ['picked_up', 'in_transit'].includes(selectedOrder?.status)
+    ? 'delivery'
+    : null);
+  const selectedRouteTarget = selectedRoutePhase === 'pickup'
+    ? selectedPickupLocation
+    : selectedRoutePhase === 'delivery'
+    ? selectedDeliveryDestination
+    : null;
 
   const selectedDriverVehicleType = selectedOrder?.driver_vehicle_type || null;
 
@@ -2667,13 +2687,40 @@ const VendorDashboard = () => {
 
                         customerLocation={customerLocation}
 
-                        showRoute={!!selectedDriverLocation && !!customerLocation}
+                        pickupLocation={selectedPickupLocation}
+
+                        routeTarget={selectedRouteTarget}
+
+                        routePhase={selectedRoutePhase}
+
+                        showRoute={Boolean(selectedDriverLocation && selectedRouteTarget && selectedRoutePhase)}
+
+                        routeGeometry={selectedDeliveryRoute?.geometry}
+
+                        followDriver={true}
 
                         height="260px"
 
                         driverVehicleType={selectedDriverVehicleType}
 
                       />
+
+                      {selectedRoutePhase && (
+                        <p className="px-3 py-2 text-xs text-slate-300" aria-live="polite">
+                          {selectedRoutePhase === 'pickup'
+                            ? selectedPickupLocation
+                              ? 'Le livreur se dirige vers le point de retrait. L’itinéraire vers le client s’affichera après la récupération du colis.'
+                              : 'Enregistrez la position GPS de la boutique dans les paramètres du profil pour afficher le trajet vers le point de retrait.'
+                            : 'Le colis est récupéré : la carte affiche le trajet du livreur vers le client.'}
+                        </p>
+                      )}
+
+                      {selectedTrackingData?.progress && (
+                        <p className="px-3 pb-2 text-xs text-slate-300">
+                          {selectedTrackingData.progress.distance_remaining_km != null && `${selectedTrackingData.progress.distance_remaining_km} km jusqu’au prochain arrêt`}
+                          {selectedTrackingData.progress.eta_minutes != null && ` · Arrivée estimée : ${selectedTrackingData.progress.eta_minutes} min`}
+                        </p>
+                      )}
 
                       
 

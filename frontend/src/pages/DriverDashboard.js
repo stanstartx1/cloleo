@@ -1334,12 +1334,20 @@ const DriverDashboard = () => {
                       latitude: trackingOrder.delivery_address.latitude,
                       longitude: trackingOrder.delivery_address.longitude
                     } : null}
-                    showRoute={!!currentLocation && !!trackingOrder.delivery_address?.latitude}
+                    showRoute={!!currentLocation && !!trackingOrder.delivery_address?.latitude && ['picked_up', 'in_transit'].includes(trackingOrder.status)}
+                    routePhase="delivery"
                     height="500px"
                     mapType="streets"
                     followDriver={true}
                     driverVehicleType={driverVehicleType}
                   />
+                  <p className="mt-3 text-sm text-slate-600" aria-live="polite">
+                    {['assigned', 'accepted'].includes(trackingOrder.status)
+                      ? 'Récupérez le colis chez le vendeur avant de prendre la route vers le client.'
+                      : ['picked_up', 'in_transit'].includes(trackingOrder.status)
+                      ? 'Itinéraire affiché : votre position actuelle vers l’adresse du client.'
+                      : 'La carte indique l’adresse du client et la position du livreur.'}
+                  </p>
                 </div>
 
                 <div className="p-4 bg-slate-50 flex items-center justify-between">

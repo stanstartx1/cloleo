@@ -1,4 +1,4 @@
-﻿import { API_URL, API_BASE, WS_URL } from '../config/api';
+import { API_URL, API_BASE } from '../config/api';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 
@@ -30,9 +30,9 @@ import { Badge } from '../components/ui/badge';
 
 import { toast } from 'sonner';
 
-import { loadMapbox } from '../utils/mapboxLoader';
+import MapboxMap from '../components/MapboxMap';
+import { useDeliveryTracking } from '../hooks/useDeliveryTracking';
 
-import { toLngLat, upsertMarker } from '../utils/mapboxMap';
 
 import { toAbsoluteMediaUrl } from '../utils/media';
 
@@ -5144,23 +5144,29 @@ const RevendeurOrderTracking = ({ token }) => {
 
   const [selectedOrder, setSelectedOrder] = useState(null);
 
-  const [driverLocation, setDriverLocation] = useState(null);
-
   const [loading, setLoading] = useState(true);
 
   
 
-  const mapRef = useRef(null);
-
-  const mapInstance = useRef(null);
-
-  const mapboxRef = useRef(null);
-
-  const driverMarker = useRef(null);
-
-  const customerMarker = useRef(null);
-
-  const wsRef = useRef(null);
+  const {
+    trackingData,
+    driverLocation: storedDriverLocation,
+    route,
+    progress,
+    pickupLocation,
+    destination,
+  } = useDeliveryTracking(selectedOrder?.id, token);
+  const activeDriverLocation = storedDriverLocation || selectedOrder?.driver_live_location || null;
+  const routePhase = trackingData?.route_phase || (['assigned', 'accepted'].includes(selectedOrder?.status)
+    ? 'pickup'
+    : ['picked_up', 'in_transit'].includes(selectedOrder?.status)
+    ? 'delivery'
+    : null);
+  const routeTarget = routePhase === 'pickup'
+    ? pickupLocation
+    : routePhase === 'delivery'
+    ? destination
+    : null;
 
 
 
@@ -5201,113 +5207,6 @@ const RevendeurOrderTracking = ({ token }) => {
     return () => clearInterval(interval);
 
   }, [fetchOrders]);
-
-
-
-  // WebSocket for selected order - disabled for production stability
-  // Polling is already active above (line 5195)
-
-
-
-  // Initialize Mapbox map
-
-  useEffect(() => {
-
-    if (!selectedOrder || !mapRef.current) return;
-
-
-
-    loadMapbox()
-
-      .then((mapboxgl) => {
-
-        mapboxRef.current = mapboxgl;
-
-        createMap(mapboxgl);
-
-      })
-
-      .catch(() => toast.error('Erreur chargement Mapbox'));
-
-  }, [selectedOrder]);
-
-
-
-  const createMap = (mapboxgl) => {
-
-    if (!selectedOrder?.delivery_address) return;
-
-    
-
-    const customerPos = {
-
-      latitude: selectedOrder.delivery_address.latitude || 5.3600,
-
-      longitude: selectedOrder.delivery_address.longitude || -4.0083
-
-    };
-
-    
-
-    mapInstance.current = new mapboxgl.Map({
-
-      container: mapRef.current,
-
-      style: 'mapbox://styles/mapbox/streets-v12',
-
-      center: toLngLat(customerPos),
-
-      zoom: 14,
-
-    });
-
-    mapInstance.current.addControl(new mapboxgl.NavigationControl(), 'top-right');
-
-    
-
-    upsertMarker(mapboxgl, mapInstance.current, customerMarker, customerPos, {
-
-      color: '#ef4444',
-
-      title: 'Client'
-
-    });
-
-    
-
-    // Driver marker if available
-
-    if (selectedOrder.driver_live_location || driverLocation) {
-
-      const loc = driverLocation || selectedOrder.driver_live_location;
-
-      updateDriverMarker(loc);
-
-    }
-
-  };
-
-
-
-  const updateDriverMarker = (location) => {
-
-    if (!mapInstance.current || !mapboxRef.current || !location) return;
-
-
-
-    upsertMarker(mapboxRef.current, mapInstance.current, driverMarker, location, {
-
-      color: '#2563eb',
-
-      title: 'Livreur'
-
-    });
-
-    
-
-    mapInstance.current.easeTo({ center: toLngLat(location), zoom: 14 });
-
-  };
 
 
 
@@ -5569,8 +5468,34 @@ const RevendeurOrderTracking = ({ token }) => {
 
               {/* Map */}
 
-              <div ref={mapRef} className="w-full h-48 bg-gray-100" data-testid="revendeur-tracking-map">
-
+              <div data-testid="revendeur-tracking-map">
+                <MapboxMap
+                  driverLocation={activeDriverLocation}
+                  customerLocation={destination}
+                  pickupLocation={pickupLocation}
+                  routeTarget={routeTarget}
+                  routePhase={routePhase}
+                  showRoute={Boolean(activeDriverLocation && routeTarget)}
+                  routeGeometry={route?.geometry}
+                  followDriver={false}
+                  height="min(50vh, 420px)"
+                  mapType="streets"
+                />
+                {routePhase && (
+                  <div className="border-t bg-gray-50 px-4 py-3 text-sm text-gray-700" aria-live="polite">
+                    <p className="font-medium">
+                      {routePhase === 'pickup' ? 'Le livreur va récupérer le colis chez le vendeur' : 'Le livreur apporte le colis à votre client'}
+                    </p>
+                    {routePhase === 'pickup' && !pickupLocation && (
+                      <p className="mt-1 text-amber-700">Le point de retrait GPS du vendeur n’est pas encore disponible.</p>
+                    )}
+                    {route?.fallback && <p className="mt-1 text-amber-700">Itinéraire indicatif en ligne droite.</p>}
+                    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-gray-600">
+                      {progress?.distance_remaining_km != null && <span>{progress.distance_remaining_km} km restants</span>}
+                      {progress?.eta_minutes != null && <span>Arrivée estimée : {progress.eta_minutes} min</span>}
+                    </div>
+                  </div>
+                )}
               </div>
 
               
@@ -5641,7 +5566,7 @@ const RevendeurOrderTracking = ({ token }) => {
 
                       <p className="text-sm text-gray-500">Livreur en route</p>
 
-                      {driverLocation && (
+                      {activeDriverLocation && (
 
                         <p className="text-xs text-green-600 flex items-center gap-1 mt-1">
 

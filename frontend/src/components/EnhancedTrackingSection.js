@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { MapPin, Navigation, Clock, Truck, Phone, MessageSquare, Loader2, RefreshCw, ZoomIn, ZoomOut, Layers } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { MapPin, Navigation, Clock, Truck, Phone, MessageSquare, Loader2, RefreshCw, Layers } from 'lucide-react';
 import axios from 'axios';
+import MapboxMap from './MapboxMap';
+import { useDeliveryTracking } from '../hooks/useDeliveryTracking';
 
 const API = process.env.REACT_APP_BACKEND_URL || 'https://cloleo.com';
 
@@ -11,17 +13,31 @@ const API = process.env.REACT_APP_BACKEND_URL || 'https://cloleo.com';
 const EnhancedTrackingSection = ({ orders, selectedOrder, onSelectOrder, driverLocation, onSetDriverLocation, token }) => {
   const [trackingData, setTrackingData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [mapZoom, setMapZoom] = useState(12);
   const [showRoute, setShowRoute] = useState(true);
   const [mapStyle, setMapStyle] = useState('streets');
+  const {
+    trackingData: routeTrackingData,
+    driverLocation: storedDriverLocation,
+    route,
+    progress,
+    pickupLocation,
+    destination,
+  } = useDeliveryTracking(selectedOrder?.id, token);
 
-  useEffect(() => {
-    if (selectedOrder) {
-      fetchTrackingData(selectedOrder.id);
-    }
-  }, [selectedOrder, token]);
+  const activeDriverLocation = driverLocation || trackingData?.currentLocation || storedDriverLocation;
+  const routePhase = routeTrackingData?.route_phase || (['assigned', 'accepted'].includes(selectedOrder?.status)
+    ? 'pickup'
+    : ['picked_up', 'in_transit'].includes(selectedOrder?.status)
+    ? 'delivery'
+    : null);
+  const routeTarget = routePhase === 'pickup'
+    ? pickupLocation
+    : routePhase === 'delivery'
+    ? destination
+    : null;
+  const selectedOrderId = selectedOrder?.id;
 
-  const fetchTrackingData = async (orderId) => {
+  const fetchTrackingData = useCallback(async (orderId) => {
     try {
       setLoading(true);
       const response = await axios.get(`${API}/orders/track/${orderId}`, {
@@ -49,7 +65,13 @@ const EnhancedTrackingSection = ({ orders, selectedOrder, onSelectOrder, driverL
     } finally {
       setLoading(false);
     }
-  };
+  }, [token, onSetDriverLocation]);
+
+  useEffect(() => {
+    if (selectedOrderId) {
+      fetchTrackingData(selectedOrderId);
+    }
+  }, [selectedOrderId, fetchTrackingData]);
 
   const handleRefresh = () => {
     setLoading(true);
@@ -57,9 +79,6 @@ const EnhancedTrackingSection = ({ orders, selectedOrder, onSelectOrder, driverL
       fetchTrackingData(selectedOrder.id);
     }
   };
-
-  const handleZoomIn = () => setMapZoom(Math.min(18, mapZoom + 1));
-  const handleZoomOut = () => setMapZoom(Math.max(10, mapZoom - 1));
 
   if (!selectedOrder) {
     return (
@@ -126,60 +145,35 @@ const EnhancedTrackingSection = ({ orders, selectedOrder, onSelectOrder, driverL
               Itinéraire
             </button>
           </div>
-          <div className="flex gap-2">
-            <button onClick={handleZoomOut} className="p-2 bg-slate-700 hover:bg-slate-600 rounded-lg">
-              <ZoomOut className="w-4 h-4 text-white" />
-            </button>
-            <span className="px-3 py-2 bg-slate-700 text-white rounded-lg text-sm">{mapZoom}</span>
-            <button onClick={handleZoomIn} className="p-2 bg-slate-700 hover:bg-slate-600 rounded-lg">
-              <ZoomIn className="w-4 h-4 text-white" />
-            </button>
-          </div>
         </div>
 
-        {/* Interactive Map Placeholder */}
-        <div className="relative h-96 bg-slate-900 rounded-xl overflow-hidden">
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="text-center">
-              <MapPin className="w-16 h-16 mx-auto mb-4 text-amber-500" />
-              <p className="text-white font-semibold mb-2">Carte Interactive</p>
-              <p className="text-slate-400 text-sm">
-                Intégration Mapbox/Google Maps prévue
-              </p>
-              <div className="mt-4 flex items-center justify-center gap-4 text-sm text-slate-400">
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full bg-green-500" />
-                  <span>Position actuelle</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full bg-blue-500" />
-                  <span>Destination</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full bg-amber-500" />
-                  <span>Point de départ</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Map Markers */}
-          {showRoute && trackingData?.route && (
-            <div className="absolute inset-0 pointer-events-none">
-              {trackingData.route.map((point, index) => (
-                <div
-                  key={index}
-                  className="absolute w-4 h-4 rounded-full animate-pulse"
-                  style={{
-                    left: `${20 + index * 15}%`,
-                    top: `${30 + (index % 2) * 40}%`,
-                    backgroundColor: point.type === 'current' ? '#10b981' : point.type === 'destination' ? '#3b82f6' : '#f59e0b'
-                  }}
-                />
-              ))}
-            </div>
-          )}
+        <div className="overflow-hidden rounded-xl">
+          <MapboxMap
+            driverLocation={activeDriverLocation}
+            customerLocation={destination}
+            pickupLocation={pickupLocation}
+            routeTarget={routeTarget}
+            routePhase={routePhase}
+            showRoute={showRoute && Boolean(activeDriverLocation && routeTarget)}
+            routeGeometry={route?.geometry}
+            followDriver={false}
+            mapType={mapStyle}
+            height="min(55vh, 460px)"
+          />
         </div>
+        {routePhase && (
+          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-300" aria-live="polite">
+            <span className="font-medium text-white">
+              {routePhase === 'pickup' ? 'Le livreur se dirige vers le vendeur' : 'Le livreur se dirige vers le client'}
+            </span>
+            {routePhase === 'pickup' && !pickupLocation && (
+              <span>Ajoutez le point de retrait GPS dans les paramètres de la boutique pour afficher l’itinéraire.</span>
+            )}
+            {route?.fallback && <span>Itinéraire indicatif en ligne droite.</span>}
+            {progress?.distance_remaining_km != null && <span>{progress.distance_remaining_km} km restants</span>}
+            {progress?.eta_minutes != null && <span>Arrivée estimée : {progress.eta_minutes} min</span>}
+          </div>
+        )}
       </div>
 
       {/* Tracking Info */}

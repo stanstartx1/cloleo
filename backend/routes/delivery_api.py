@@ -353,123 +353,146 @@ async def calculate_dynamic_eta(payload: dict, user: dict = Depends(require_driv
 
 @router.get("/tracking/{order_id}")
 async def get_delivery_tracking(order_id: str, user: dict = Depends(get_current_user)):
-    """
-    Get real-time delivery tracking information with route geometry
-    Returns driver location, route to destination, and progress
-    """
     order = await db.orders.find_one({"id": order_id}, {"_id": 0})
     if not order:
         raise HTTPException(status_code=404, detail="Commande non trouvée")
     
     # Check authorization
-    if user.get("role") != "admin" and user["id"] != order.get("customer_id") and user["id"] != order.get("driver_id"):
+    if user.get("role") != "admin" and user["id"] not in {
+        order.get("customer_id"),
+        order.get("driver_id"),
+        order.get("seller_id"),
+        order.get("dropshipper_id"),
+    }:
         raise HTTPException(status_code=403, detail="Accès non autorisé")
     
-    # Get driver location
     driver_location = None
     if order.get("driver_id"):
-        driver = await db.users.find_one({"id": order["driver_id"]}, {"_id": 0, "location": 1})
+        driver = await db.users.find_one(
+            {"id": order["driver_id"]},
+            {"_id": 0, "location": 1, "updated_at": 1},
+        )
         if driver and driver.get("location"):
-            driver_location = driver["location"]
-    
-    # Get delivery address
+            driver_location = {**driver["location"], "updated_at": driver.get("updated_at")}
+
     delivery_address = order.get("delivery_address", {})
     dest_lat = delivery_address.get("latitude")
     dest_lon = delivery_address.get("longitude")
-    
+
+    pickup_location = None
+    seller_id = order.get("seller_id")
+    if seller_id:
+        seller = await db.users.find_one(
+            {"id": seller_id},
+            {"_id": 0, "name": 1, "shop_name": 1, "shop_location_coordinates": 1, "location": 1, "address": 1, "city": 1},
+        )
+        seller_coordinates = (seller or {}).get("shop_location_coordinates") or {}
+        try:
+            pickup_lat, pickup_lon = _coordinates(
+                seller_coordinates.get("latitude"), seller_coordinates.get("longitude")
+            )
+            pickup_location = {
+                "latitude": pickup_lat,
+                "longitude": pickup_lon,
+                "address": (seller or {}).get("address") or {},
+                "name": (seller or {}).get("shop_name") or (seller or {}).get("name") or order.get("seller_name") or "Vendeur",
+                "precision": "gps",
+            }
+        except (HTTPException, AttributeError):
+            # Some seller accounts only have a text location, without GPS coordinates.
+            pickup_location = None
+
+    status = order.get("status")
+    pickup_statuses = {"assigned", "accepted"}
+    delivery_statuses = {"picked_up", "in_transit"}
+    route_phase = "pickup" if status in pickup_statuses else "delivery" if status in delivery_statuses else None
+    target = pickup_location if route_phase == "pickup" else {
+        "latitude": dest_lat,
+        "longitude": dest_lon,
+        "address": delivery_address,
+        "name": "Adresse de livraison",
+    } if route_phase == "delivery" else None
+
     result = {
         "order_id": order_id,
-        "status": order.get("status"),
+        "status": status,
         "driver_location": driver_location,
+        "pickup_location": pickup_location,
         "destination": {
             "latitude": dest_lat,
             "longitude": dest_lon,
             "address": delivery_address
         },
+        "route_phase": route_phase,
+        "route_target": target,
+        "route_target_available": bool(target and target.get("latitude") is not None and target.get("longitude") is not None),
         "route": None,
         "progress": {
             "distance_remaining_km": None,
             "eta_minutes": None,
-            "progress_percent": 0
         }
     }
-    
-    # Calculate route if driver is assigned or en route
-    if driver_location and dest_lat and dest_lon and order.get("status") in ["assigned", "accepted", "picked_up", "in_transit"]:
+
+    target_lat = (target or {}).get("latitude")
+    target_lon = (target or {}).get("longitude")
+    if driver_location and target_lat is not None and target_lon is not None and route_phase:
         try:
-            # Get OSRM route
+            driver_lat, driver_lon = _coordinates(
+                driver_location.get("latitude"), driver_location.get("longitude")
+            )
+            target_lat, target_lon = _coordinates(target_lat, target_lon)
+        except HTTPException:
+            return result
+
+        try:
             route_result = await get_osrm_directions(
-                driver_location["latitude"],
-                driver_location["longitude"],
-                dest_lat,
-                dest_lon,
+                driver_lat,
+                driver_lon,
+                target_lat,
+                target_lon,
                 alternatives=False
             )
-
-            print(f"📍 [TRACKING] OSRM route result for order {order_id}: {route_result.get('error', 'success')}")
-
-            if "error" not in route_result:
-                result["route"] = {
-                    "geometry": route_result.get("geometry"),
-                    "distance_m": route_result.get("distance_m"),
-                    "duration_s": route_result.get("duration_s"),
-                    "steps": route_result.get("steps", [])
-                }
-                print(f"✅ [TRACKING] Route calculated: {route_result.get('distance_m')}m, {route_result.get('duration_s')}s")
+            distance_m = route_result.get("distance_m")
+            duration_s = route_result.get("duration_s")
+            if "error" in route_result or distance_m is None or duration_s is None:
+                distance_km = haversine_km(driver_lat, driver_lon, target_lat, target_lon)
+                distance_m = distance_km * 1000
+                duration_s = distance_km * 90  # Approximation at 40 km/h.
+                geometry = None
+                fallback = True
+                steps = []
             else:
-                print(f"⚠️ [TRACKING] OSRM error: {route_result.get('error')}")
-                # Fallback to straight line calculation
-                distance_km = haversine_km(
-                    driver_location["latitude"],
-                    driver_location["longitude"],
-                    dest_lat,
-                    dest_lon
-                )
-                result["route"] = {
-                    "geometry": None,
-                    "distance_m": distance_km * 1000,
-                    "duration_s": distance_km * 60,  # Approximate: 60 km/h
-                    "steps": [],
-                    "fallback": True
-                }
-                print(f"📍 [TRACKING] Fallback straight line: {distance_km}km")
-                
-                # Calculate progress
-                total_distance_m = route_result.get("distance_m", 0)
-                remaining_distance_m = total_distance_m
-                eta_minutes = route_result.get("duration_s", 0) / 60
-                
-                # Calculate progress based on status
-                progress_percent = 0
-                if order.get("status") == "accepted":
-                    progress_percent = 30
-                elif order.get("status") == "picked_up":
-                    progress_percent = 50
-                elif order.get("status") == "in_transit":
-                    # Calculate based on distance traveled
-                    if total_distance_m > 0:
-                        progress_percent = min(95, max(30, (1 - remaining_distance_m / total_distance_m) * 100))
-                
-                result["progress"] = {
-                    "distance_remaining_km": round(remaining_distance_m / 1000, 2),
-                    "eta_minutes": round(eta_minutes, 1),
-                    "progress_percent": round(progress_percent, 1)
-                }
+                geometry = route_result.get("geometry")
+                fallback = False
+                steps = route_result.get("steps", [])
+
+            result["route"] = {
+                "geometry": geometry,
+                "distance_m": distance_m,
+                "duration_s": duration_s,
+                "steps": steps,
+                "fallback": fallback,
+            }
+            result["progress"] = {
+                "distance_remaining_km": round(distance_m / 1000, 1),
+                "eta_minutes": max(1, round(duration_s / 60)),
+            }
         except Exception as e:
             print(f"Error calculating route: {e}")
-            # Fallback to haversine distance
-            distance_km = haversine_km(
-                driver_location["latitude"],
-                driver_location["longitude"],
-                dest_lat,
-                dest_lon
-            )
-            result["progress"] = {
-                "distance_remaining_km": round(distance_km, 2),
-                "eta_minutes": round(distance_km * 1.5, 1),  # Approximate: 40 km/h
-                "progress_percent": 50
+            distance_km = haversine_km(driver_lat, driver_lon, target_lat, target_lon)
+            duration_s = distance_km * 90
+            result["route"] = {
+                "geometry": None,
+                "distance_m": distance_km * 1000,
+                "duration_s": duration_s,
+                "steps": [],
+                "fallback": True,
             }
-    
+            result["progress"] = {
+                "distance_remaining_km": round(distance_km, 1),
+                "eta_minutes": max(1, round(duration_s / 60)),
+            }
+
     return result
 
 
@@ -490,7 +513,7 @@ async def update_driver_location(payload: dict, user: dict = Depends(require_dri
     lat, lon = _coordinates(lat, lon)
     
     # Update driver location in database
-    loc = {"latitude": lat, "longitude": lon, "accuracy": accuracy}
+    loc = {"latitude": lat, "longitude": lon, "accuracy": accuracy, "timestamp": utc_now().isoformat()}
     await db.users.update_one(
         {"id": user["id"]},
         {"$set": {"location": loc, "updated_at": utc_now()}}

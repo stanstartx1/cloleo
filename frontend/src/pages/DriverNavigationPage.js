@@ -42,15 +42,18 @@ const DriverNavigationPage = () => {
 
   useEffect(() => {
     // Start GPS tracking when page loads
-    if (user?.role === 'driver' && !isTracking) {
+    if (user?.role === 'driver') {
       startTracking();
-      toast.success('Suivi GPS activé');
     }
 
     return () => {
       stopTracking();
     };
-  }, [user, isTracking, startTracking, stopTracking]);
+  }, [user?.role, startTracking, stopTracking]);
+
+  useEffect(() => {
+    if (isTracking) toast.success('Suivi GPS activé');
+  }, [isTracking]);
 
   const handleStatusUpdate = async (newStatus) => {
     try {
@@ -64,6 +67,7 @@ const DriverNavigationPage = () => {
       });
 
       if (response.ok) {
+        setOrder((currentOrder) => currentOrder ? { ...currentOrder, status: newStatus } : currentOrder);
         toast.success(`Statut mis à jour: ${newStatus}`);
         refresh();
       } else {
@@ -99,7 +103,18 @@ const DriverNavigationPage = () => {
     );
   }
 
-  const showRoute = order.status in ['assigned', 'accepted', 'picked_up', 'in_transit'];
+  const routePhase = ['assigned', 'accepted'].includes(order.status)
+    ? 'pickup'
+    : ['picked_up', 'in_transit'].includes(order.status)
+    ? 'delivery'
+    : trackingData?.route_phase;
+  const routeTarget = routePhase === 'pickup'
+    ? trackingData?.pickup_location
+    : routePhase === 'delivery'
+    ? destination
+    : null;
+  const showRoute = ['assigned', 'accepted', 'picked_up', 'in_transit'].includes(order.status) && Boolean(routeTarget);
+  const nextStopLabel = routePhase === 'pickup' ? 'Point de retrait chez le vendeur' : 'Adresse du client';
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -134,46 +149,47 @@ const DriverNavigationPage = () => {
             <div className="p-4 border-b">
               <h2 className="font-bold flex items-center gap-2">
                 <Navigation className="w-5 h-5 text-primary" />
-                Itinéraire en temps réel
+                {nextStopLabel}
               </h2>
             </div>
             
             <MapboxMap
               driverLocation={currentLocation || driverLocation}
               customerLocation={destination}
+              pickupLocation={trackingData?.pickup_location}
+              routeTarget={routeTarget}
+              routePhase={routePhase}
               showRoute={showRoute}
-              height="400px"
+              height="min(55vh, 460px)"
               mapType="streets"
               followDriver={true}
               driverVehicleType={order.driver_vehicle_type || null}
               routeGeometry={route?.geometry}
-              progressPercent={progress?.progress_percent || 0}
             />
             
             {/* Progress Indicator */}
             {progress && showRoute && (
               <div className="p-4 bg-blue-50 border-t">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium text-blue-900">Progression de la livraison</span>
-                  <span className="text-sm font-bold text-blue-600">{Math.round(progress.progress_percent)}%</span>
-                </div>
-                <div className="w-full bg-blue-200 rounded-full h-2 mb-3">
-                  <div
-                    className="bg-blue-600 h-2 rounded-full transition-all duration-500"
-                    style={{ width: `${progress.progress_percent}%` }}
-                  />
-                </div>
+                <p className="text-sm font-semibold text-blue-900 mb-2">
+                  {routePhase === 'pickup' ? 'Prochaine étape : récupérer le colis' : 'Prochaine étape : remettre le colis au client'}
+                </p>
+                {routePhase === 'pickup' && !trackingData?.pickup_location && (
+                  <p className="text-sm text-blue-800 mb-2">La position GPS du vendeur n’est pas disponible. Vérifiez son adresse avant de démarrer.</p>
+                )}
+                {route?.fallback && (
+                  <p className="text-sm text-blue-800 mb-2">Itinéraire indicatif en ligne droite : le calcul routier est temporairement indisponible.</p>
+                )}
                 <div className="flex items-center gap-4 text-sm text-blue-800">
-                  {progress.distance_remaining_km !== null && (
+                  {progress.distance_remaining_km != null && (
                     <div className="flex items-center gap-1">
                       <MapPin className="w-4 h-4" />
-                      <span>{progress.distance_remaining_km} km restants</span>
+                      <span>{progress.distance_remaining_km} km jusqu’au prochain arrêt</span>
                     </div>
                   )}
-                  {progress.eta_minutes !== null && (
+                  {progress.eta_minutes != null && (
                     <div className="flex items-center gap-1">
                       <Clock className="w-4 h-4" />
-                      <span>ETA: {Math.round(progress.eta_minutes)} min</span>
+                      <span>Arrivée estimée : {progress.eta_minutes} min</span>
                     </div>
                   )}
                 </div>
@@ -192,9 +208,16 @@ const DriverNavigationPage = () => {
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">Statut</p>
-                  <p className="font-bold capitalize">{order.status}</p>
+                  <p className="font-bold">
+                    {{ assigned: 'Commande assignée', accepted: 'À récupérer chez le vendeur', picked_up: 'Colis récupéré', in_transit: 'En route vers le client', delivered: 'Livrée' }[order.status] || order.status}
+                  </p>
                 </div>
               </div>
+              {routePhase === 'pickup' && !trackingData?.pickup_location && (
+                <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+                  La position GPS du vendeur n’est pas enregistrée. Consultez l’adresse de retrait avant de partir.
+                </p>
+              )}
 
               {/* Action Buttons */}
               <div className="space-y-2">

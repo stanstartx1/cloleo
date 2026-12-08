@@ -9,6 +9,8 @@ export const useDriverLocation = (orderId, token) => {
   const watchIdRef = useRef(null);
   const updateIntervalRef = useRef(null);
   const lastLocationRef = useRef(null);
+  const currentLocationRef = useRef(null);
+  const trackingRef = useRef(false);
 
   // Calculate distance between two coordinates (in meters)
   const calculateDistance = (lat1, lon1, lat2, lon2) => {
@@ -53,11 +55,13 @@ export const useDriverLocation = (orderId, token) => {
 
   // Start tracking
   const startTracking = useCallback(() => {
+    if (trackingRef.current) return;
     if (!navigator.geolocation) {
       setError('La géolocalisation n\'est pas supportée par ce navigateur');
       return;
     }
 
+    trackingRef.current = true;
     setIsTracking(true);
     setError(null);
 
@@ -71,11 +75,13 @@ export const useDriverLocation = (orderId, token) => {
           timestamp: position.timestamp
         };
         setCurrentLocation(location);
+        currentLocationRef.current = location;
         lastLocationRef.current = location;
         sendLocationToBackend(location);
       },
       (err) => {
         setError(`Erreur de géolocalisation: ${err.message}`);
+        trackingRef.current = false;
         setIsTracking(false);
       },
       {
@@ -111,6 +117,7 @@ export const useDriverLocation = (orderId, token) => {
         }
 
         setCurrentLocation(location);
+        currentLocationRef.current = location;
         lastLocationRef.current = location;
         sendLocationToBackend(location);
       },
@@ -127,13 +134,13 @@ export const useDriverLocation = (orderId, token) => {
 
     // Send location updates every 5 seconds (even if position hasn't changed much)
     updateIntervalRef.current = setInterval(() => {
-      if (currentLocation) {
-        sendLocationToBackend(currentLocation);
+      if (currentLocationRef.current) {
+        sendLocationToBackend(currentLocationRef.current);
       }
     }, 5000);
 
     console.log('✅ [DRIVER LOCATION] Tracking started');
-  }, [currentLocation, sendLocationToBackend]);
+  }, [sendLocationToBackend]);
 
   // Stop tracking
   const stopTracking = useCallback(() => {
@@ -148,6 +155,7 @@ export const useDriverLocation = (orderId, token) => {
     }
 
     setIsTracking(false);
+    trackingRef.current = false;
     console.log('🛑 [DRIVER LOCATION] Tracking stopped');
   }, []);
 

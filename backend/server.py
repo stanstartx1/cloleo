@@ -7712,10 +7712,26 @@ async def update_profile(payload: dict, user: dict = Depends(get_current_user)):
         "location",
 
         "city",
+        "shop_location_coordinates",
 
     }
 
     update = {k: v for k, v in payload.items() if k in allowed}
+
+    if "shop_location_coordinates" in update and update["shop_location_coordinates"] is not None:
+        coordinates = update["shop_location_coordinates"]
+        try:
+            latitude = float(coordinates["latitude"])
+            longitude = float(coordinates["longitude"])
+        except (TypeError, KeyError, ValueError):
+            raise HTTPException(status_code=400, detail="Coordonnées GPS invalides")
+        if not -90 <= latitude <= 90 or not -180 <= longitude <= 180:
+            raise HTTPException(status_code=400, detail="Coordonnées GPS invalides")
+        update["shop_location_coordinates"] = {
+            "latitude": latitude,
+            "longitude": longitude,
+            "accuracy": coordinates.get("accuracy"),
+        }
 
     if not update:
 
