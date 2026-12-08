@@ -1336,7 +1336,7 @@ const DriverDashboard = () => {
                     } : null}
                     showRoute={!!currentLocation && !!trackingOrder.delivery_address?.latitude && ['picked_up', 'in_transit'].includes(trackingOrder.status)}
                     routePhase="delivery"
-                    height="500px"
+                    height="min(55vh, 460px)"
                     mapType="streets"
                     followDriver={true}
                     driverVehicleType={driverVehicleType}

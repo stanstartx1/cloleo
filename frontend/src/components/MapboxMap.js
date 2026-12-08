@@ -35,6 +35,7 @@ const MapboxMap = ({
   const [error, setError] = useState(null);
   const previousDriverLocation = useRef(null);
   const previousCustomerLocation = useRef(null);
+  const previousDriverVehicleType = useRef(null);
 
   useEffect(() => {
     loadMapbox()
@@ -78,6 +79,16 @@ const MapboxMap = ({
     initializeMap();
   }, [initializeMap]);
 
+  // Keep Mapbox aligned with its container when a responsive layout or modal changes size.
+  useEffect(() => {
+    const container = mapRef.current;
+    const map = mapInstance.current;
+    if (!container || !map || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => map.resize());
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [mapReady, error]);
+
   useEffect(() => {
     if (!mapInstance.current || driverLocation?.latitude == null || driverLocation?.longitude == null) return;
 
@@ -85,7 +96,7 @@ const MapboxMap = ({
     if (previousDriverLocation.current) {
       const latDiff = Math.abs(driverLocation.latitude - previousDriverLocation.current.latitude);
       const lngDiff = Math.abs(driverLocation.longitude - previousDriverLocation.current.longitude);
-      if (latDiff < 0.0001 && lngDiff < 0.0001) {
+      if (latDiff < 0.0001 && lngDiff < 0.0001 && previousDriverVehicleType.current === driverVehicleType) {
         return; // Skip update if change is minimal
       }
     }
@@ -110,6 +121,7 @@ const MapboxMap = ({
     }
 
     previousDriverLocation.current = driverLocation;
+    previousDriverVehicleType.current = driverVehicleType;
   }, [driverLocation, followDriver, driverVehicleType]);
 
   useEffect(() => {
@@ -199,7 +211,9 @@ const MapboxMap = ({
             ? [driverLocation, target, customerLocation].filter(Boolean)
             : [driverLocation, target];
           fitToLocations(mapboxRef.current, mapInstance.current, cameraLocations, {
-            padding: { top: 56, bottom: 56, left: 56, right: 56 },
+            padding: mapRef.current?.clientWidth < 480
+              ? { top: 28, bottom: 28, left: 28, right: 28 }
+              : { top: 56, bottom: 56, left: 56, right: 56 },
             maxZoom: 15,
           });
           lastFitKeyRef.current = fitKey;

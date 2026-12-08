@@ -2699,7 +2699,7 @@ const VendorDashboard = () => {
 
                         followDriver={true}
 
-                        height="260px"
+                        height="min(50vh, 360px)"
 
                         driverVehicleType={selectedDriverVehicleType}
 
