@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import MapboxMap from '../components/MapboxMap';
 import { useDeliveryTracking } from '../hooks/useDeliveryTracking';
 import { useDriverLocation } from '../hooks/useDriverLocation';
+import { useOrderTracking } from '../hooks/useOrderTracking';
 import { Truck, MapPin, Clock, Navigation, ArrowLeft, Loader2 } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { toast } from 'sonner';
@@ -16,6 +17,7 @@ const DriverNavigationPage = () => {
   
   const { trackingData, route, progress, driverLocation, destination, refresh } = useDeliveryTracking(orderId, token);
   const { currentLocation, isTracking, startTracking, stopTracking } = useDriverLocation(orderId, token);
+  const { order: liveOrder } = useOrderTracking(orderId, token);
   
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -39,6 +41,10 @@ const DriverNavigationPage = () => {
       fetchOrder();
     }
   }, [orderId, token]);
+
+  useEffect(() => {
+    if (liveOrder) setOrder((currentOrder) => ({ ...currentOrder, ...liveOrder }));
+  }, [liveOrder]);
 
   useEffect(() => {
     // Start GPS tracking when page loads

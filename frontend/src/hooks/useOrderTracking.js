@@ -13,7 +13,6 @@ export const useOrderTracking = (orderId, token) => {
   const reconnectTimeoutRef = useRef(null);
   const heartbeatIntervalRef = useRef(null);
   const reconnectAttemptsRef = useRef(0);
-  const maxReconnectAttempts = 5;
 
   const connect = useCallback(() => {
     if (!orderId || !token) return;
@@ -21,14 +20,6 @@ export const useOrderTracking = (orderId, token) => {
     // Close existing connection
     if (wsRef.current) {
       wsRef.current.close();
-    }
-
-    // Check if we've exceeded max reconnect attempts
-    if (reconnectAttemptsRef.current >= maxReconnectAttempts) {
-      console.log('Max reconnect attempts reached, stopping reconnection');
-      setConnectionStatus('error');
-      setError('Impossible de se connecter après plusieurs tentatives');
-      return;
     }
 
     try {
@@ -174,10 +165,11 @@ export const useOrderTracking = (orderId, token) => {
         // Auto-reconnect with faster exponential backoff (unless it was a manual close)
         if (event.code !== 1000) {
           reconnectAttemptsRef.current++;
-          const backoffTime = Math.min(1000 * Math.pow(2, reconnectAttemptsRef.current), 10000); // Max 10 seconds (reduced from 30s)
+          const backoffTime = Math.min(1000 * Math.pow(2, reconnectAttemptsRef.current), 30000);
           
-          console.log(`📱 [WS ORDER] Attempting to reconnect in ${backoffTime}ms (attempt ${reconnectAttemptsRef.current}/${maxReconnectAttempts})...`);
+          console.log(`📱 [WS ORDER] Attempting to reconnect in ${backoffTime}ms (attempt ${reconnectAttemptsRef.current})...`);
           
+          if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current);
           reconnectTimeoutRef.current = setTimeout(() => {
             connect();
           }, backoffTime);
@@ -208,7 +200,18 @@ export const useOrderTracking = (orderId, token) => {
   useEffect(() => {
     connect();
 
+    const reconnectWhenVisible = () => {
+      if (document.visibilityState === 'visible' && wsRef.current?.readyState !== WebSocket.OPEN) {
+        if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current);
+        connect();
+      }
+    };
+    window.addEventListener('online', reconnectWhenVisible);
+    document.addEventListener('visibilitychange', reconnectWhenVisible);
+
     return () => {
+      window.removeEventListener('online', reconnectWhenVisible);
+      document.removeEventListener('visibilitychange', reconnectWhenVisible);
       disconnect();
     };
   }, [connect, disconnect]);
