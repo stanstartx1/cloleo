@@ -657,23 +657,19 @@ const EnterpriseProductPage = () => {
 
         {/* Product Details Tabs */}
         <Tabs defaultValue="details" className="mb-12">
-          <TabsList className="grid w-full grid-cols-5">
-            <TabsTrigger value="details">Détails</TabsTrigger>
-            <TabsTrigger value="usage">Guide d'utilisation</TabsTrigger>
-            <TabsTrigger value="description">Description</TabsTrigger>
-            <TabsTrigger value="specifications">Spécifications</TabsTrigger>
-            <TabsTrigger value="reviews">Avis</TabsTrigger>
+          <TabsList className="flex w-full justify-start overflow-x-auto">
+            <TabsTrigger className="shrink-0 whitespace-nowrap" value="details">Détails</TabsTrigger>
+            <TabsTrigger className="shrink-0 whitespace-nowrap" value="usage">Guide d'utilisation</TabsTrigger>
+            <TabsTrigger className="shrink-0 whitespace-nowrap" value="description">Description</TabsTrigger>
+            <TabsTrigger className="shrink-0 whitespace-nowrap" value="specifications">Spécifications</TabsTrigger>
+            <TabsTrigger className="shrink-0 whitespace-nowrap" value="reviews">Avis</TabsTrigger>
           </TabsList>
           <TabsContent value="details" className="mt-6">
-            <div className="bg-white rounded-xl p-6 border border-slate-200">
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+            <div className="bg-white rounded-xl p-3 sm:p-6 border border-slate-200">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
                 <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
                   <p className="text-xs text-slate-500 font-medium">État</p>
                   <p className="font-semibold text-slate-900 capitalize">{product.condition}</p>
-                </div>
-                <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
-                  <p className="text-xs text-slate-500 font-medium">Localisation</p>
-                  <p className="font-semibold text-slate-900">{product.city}, {product.location}</p>
                 </div>
                 <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
                   <p className="text-xs text-slate-500 font-medium">Vendeur</p>
@@ -739,19 +735,6 @@ const EnterpriseProductPage = () => {
                     <p className="font-semibold text-slate-900">{product.subcategory}</p>
                   </div>
                 )}
-                <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
-                  <p className="text-xs text-slate-500 font-medium">Tags</p>
-                  <div className="flex flex-wrap gap-1 mt-1">
-                    {product.tags?.slice(0, 3).map((tag) => (
-                      <span key={tag} className="px-2 py-0.5 bg-primary/10 text-primary text-xs rounded-full">
-                        {tag}
-                      </span>
-                    ))}
-                    {product.tags?.length > 3 && (
-                      <span className="text-xs text-slate-500">+{product.tags.length - 3}</span>
-                    )}
-                  </div>
-                </div>
               </div>
             </div>
           </TabsContent>

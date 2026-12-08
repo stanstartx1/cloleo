@@ -942,14 +942,14 @@ const ProductPage = () => {
 
         {/* Product tabs */}
         <Tabs defaultValue="details" className="mb-16">
-          <TabsList className="w-full justify-start border-b rounded-none bg-transparent h-auto p-0 mb-6">
-            <TabsTrigger value="details" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3">
+          <TabsList className="w-full justify-start overflow-x-auto border-b rounded-none bg-transparent h-auto p-0 mb-6">
+            <TabsTrigger value="details" className="shrink-0 whitespace-nowrap rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 sm:px-6 py-3">
               Détails
             </TabsTrigger>
-            <TabsTrigger value="description" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3">
+            <TabsTrigger value="description" className="shrink-0 whitespace-nowrap rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 sm:px-6 py-3">
               Description
             </TabsTrigger>
-            <TabsTrigger value="reviews" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3">
+            <TabsTrigger value="reviews" className="shrink-0 whitespace-nowrap rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 sm:px-6 py-3">
               Avis ({product.review_count || 0})
             </TabsTrigger>
           </TabsList>
@@ -957,14 +957,10 @@ const ProductPage = () => {
             <p className="text-muted-foreground leading-relaxed">{product.description}</p>
           </TabsContent>
           <TabsContent value="details">
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
               <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
                 <p className="text-xs text-slate-500 font-medium">État</p>
                 <p className="font-semibold text-slate-900 capitalize">{product.condition}</p>
-              </div>
-              <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
-                <p className="text-xs text-slate-500 font-medium">Localisation</p>
-                <p className="font-semibold text-slate-900">{product.city}, {product.location}</p>
               </div>
               <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
                 <p className="text-xs text-slate-500 font-medium">Vendeur</p>
@@ -1036,19 +1032,6 @@ const ProductPage = () => {
                   <p className="font-semibold text-slate-900">{product.subcategory}</p>
                 </div>
               )}
-              <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
-                <p className="text-xs text-slate-500 font-medium">Tags</p>
-                <div className="flex flex-wrap gap-1 mt-1">
-                  {product.tags?.slice(0, 3).map((tag) => (
-                    <span key={tag} className="px-2 py-0.5 bg-primary/10 text-primary text-xs rounded-full">
-                      {tag}
-                    </span>
-                  ))}
-                  {product.tags?.length > 3 && (
-                    <span className="text-xs text-slate-500">+{product.tags.length - 3}</span>
-                  )}
-                </div>
-              </div>
               {Object.entries(product.custom_attributes || {}).map(([label, value]) => (
                 <div key={label} className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
                   <p className="text-xs text-slate-500 font-medium capitalize">{label.replace(/_/g, ' ')}</p>
