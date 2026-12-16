@@ -307,7 +307,6 @@ const ProductPage = () => {
     && quantity >= Number(product.wholesale_min_quantity || 0)
     && Number(product.wholesale_unit_price_fcfa || 0) > 0;
   const effectiveUnitPrice = wholesaleApplies ? Number(product.wholesale_unit_price_fcfa) : displayPrice;
-  const displayPriceUsd = hasPromo ? product.promo_price_usd : product.price_usd;
   const favorite = isFavorite(product.id);
   const originCountry = getCountryByCode(product.origin_country_code) || null;
   const originName = product.origin_country_name || originCountry?.name || null;
@@ -513,7 +512,7 @@ const ProductPage = () => {
             )}
 
             {/* Payment Methods */}
-            <div className="mb-6 p-4 bg-gradient-to-r from-slate-50 to-orange-50 rounded-xl border border-orange-100">
+            <div className="mb-6 hidden p-4 bg-gradient-to-r from-slate-50 to-orange-50 rounded-xl border border-orange-100 md:block">
               <p className="text-xs font-semibold text-slate-600 mb-3">Moyens de paiement acceptés</p>
               <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
                 <div className="flex flex-col items-center justify-center p-3 bg-white rounded-full border-2 border-slate-200 hover:border-orange-400 hover:shadow-lg hover:scale-105 transition-all cursor-pointer group">
@@ -581,7 +580,6 @@ const ProductPage = () => {
                   </span>
                 )}
               </div>
-              <p className="text-muted-foreground">≈ ${displayPriceUsd} USD</p>
               {product.wholesale_enabled && (
                 <p className="mt-2 text-sm font-medium text-amber-700">
                   {wholesaleApplies
