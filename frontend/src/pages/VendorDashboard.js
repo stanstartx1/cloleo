@@ -600,17 +600,19 @@ const VendorDashboard = () => {
 
       );
 
-      if (response.data.redirect) {
-
-        window.location.href = response.data.redirect;
-
+      if (response.data.url) {
+        window.location.assign(response.data.url);
+      } else if (response.data.redirect) {
+        window.location.assign(response.data.redirect);
+      } else {
+        throw new Error('Le serveur n’a pas retourné de lien de paiement.');
       }
 
     } catch (error) {
 
       console.error('Error upgrading plan:', error);
 
-      toast.error('Erreur lors de la mise à niveau du plan');
+      toast.error(error.response?.data?.detail || error.message || 'Erreur lors de la mise à niveau du plan');
 
     }
 
