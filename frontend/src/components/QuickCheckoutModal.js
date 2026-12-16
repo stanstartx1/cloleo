@@ -411,24 +411,24 @@ const QuickCheckoutModal = ({ product, quantity: initialQuantity = 1, onClose, o
         <div className="grid grid-cols-2 gap-3">
           <button
             onClick={() => setFormData(prev => ({ ...prev, paymentMethod: 'cash' }))}
-            className={`flex min-h-[132px] flex-col items-center justify-center gap-2 p-3 text-center sm:p-4 rounded-xl border-2 transition-all ${
+            className={`flex min-h-[164px] flex-col items-center justify-center gap-2 p-3 text-center sm:p-4 rounded-xl border-2 transition-all ${
               formData.paymentMethod === 'cash'
                 ? 'border-orange-500 bg-orange-50'
                 : 'border-gray-200 hover:border-gray-300'
             }`}
           >
-            <img src="/paiement-livraison.jpeg" alt="Paiement à la livraison" className="h-14 w-14 shrink-0 rounded-full object-contain" />
+            <img src="/paiement-livraison.jpeg" alt="Paiement à la livraison" className="h-[88px] w-[88px] shrink-0 rounded-full object-contain" />
             <p className="font-medium text-xs sm:text-sm leading-tight text-center">Paiement à la livraison</p>
           </button>
           <button
             onClick={() => setFormData(prev => ({ ...prev, paymentMethod: 'saspay' }))}
-            className={`flex min-h-[132px] flex-col items-center justify-center gap-2 p-3 text-center sm:p-4 rounded-xl border-2 transition-all ${
+            className={`flex min-h-[164px] flex-col items-center justify-center gap-2 p-3 text-center sm:p-4 rounded-xl border-2 transition-all ${
               formData.paymentMethod === 'saspay'
                 ? 'border-orange-500 bg-orange-50'
                 : 'border-gray-200 hover:border-gray-300'
             }`}
           >
-            <img src="/paiement-mobile-money.jpeg" alt="Réseaux Mobile Money disponibles" className="h-14 w-14 shrink-0 object-contain" />
+            <img src="/paiement-mobile-money.jpeg" alt="Réseaux Mobile Money disponibles" className="h-[88px] w-[88px] shrink-0 object-contain" />
             <p className="font-medium text-xs sm:text-sm leading-tight text-center">Mobile Money sécurisé SasPay</p>
           </button>
         </div>

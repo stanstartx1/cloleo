@@ -406,8 +406,8 @@ const CheckoutPage = () => {
                     data-testid="payment-cash"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-14 h-14 shrink-0 bg-green-100 rounded-full flex items-center justify-center">
-                        <img src="/paiement-livraison.jpeg" alt="Paiement à la livraison" className="h-14 w-14 rounded-full object-contain" />
+                      <div className="w-20 h-20 shrink-0 bg-green-100 rounded-full flex items-center justify-center">
+                        <img src="/paiement-livraison.jpeg" alt="Paiement à la livraison" className="h-20 w-20 rounded-full object-contain" />
                       </div>
                       <div>
                         <p className="font-medium">{t('checkout.cashOnDelivery')}</p>
@@ -427,8 +427,8 @@ const CheckoutPage = () => {
                     data-testid="payment-saspay"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-14 h-14 shrink-0 bg-blue-100 rounded-full flex items-center justify-center overflow-hidden">
-                        <img src="/paiement-mobile-money.jpeg" alt="Réseaux Mobile Money acceptés" className="h-14 w-14 object-contain" />
+                      <div className="w-20 h-20 shrink-0 bg-blue-100 rounded-full flex items-center justify-center overflow-hidden">
+                        <img src="/paiement-mobile-money.jpeg" alt="Réseaux Mobile Money acceptés" className="h-20 w-20 object-contain" />
                       </div>
                       <div>
                         <p className="font-medium">Mobile Money sécurisé</p>
