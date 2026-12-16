@@ -594,7 +594,7 @@ const VendorDashboard = () => {
 
       const response = await axios.post(`${API}/subscriptions/checkout`, 
 
-        { plan_id, origin_url: window.location.origin },
+        { plan_id: planId, origin_url: window.location.origin },
 
         { headers: { Authorization: `Bearer ${token}` } }
 
