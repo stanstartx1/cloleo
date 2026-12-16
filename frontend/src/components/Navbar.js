@@ -519,16 +519,19 @@ const Navbar = () => {
 
               {/* Panier */}
               <div className="relative flex items-center">
-                <Link to="/panier" data-testid="cart-btn" className="relative">
-                  <Button variant="ghost" size="icon" className="relative rounded-full w-9 h-9 md:w-10 md:h-10 hover:bg-orange-50">
-                    <ShoppingCart className="w-5 h-5 text-slate-700 transition-transform duration-300 hover:scale-110" />
-                  </Button>
+                <Link
+                  to="/panier"
+                  data-testid="cart-btn"
+                  aria-label={cart.item_count > 0 ? `Panier, ${cart.item_count} articles` : 'Panier'}
+                  className="relative flex h-10 w-10 md:h-11 md:w-11 items-center justify-center rounded-full transition-colors hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
+                >
+                  <ShoppingCart className="h-[22px] w-[22px] text-slate-700" />
+                  {cart.item_count > 0 && (
+                    <span className="pointer-events-none absolute -right-1.5 -top-1 min-w-[1.25rem] h-5 px-1 bg-orange-500 text-white text-[10px] leading-none font-bold rounded-full flex items-center justify-center shadow-sm border-2 border-white">
+                      {cart.item_count > 99 ? '99+' : cart.item_count}
+                    </span>
+                  )}
                 </Link>
-                {cart.item_count > 0 && (
-                  <span className="absolute -top-2 -right-2 min-w-[2rem] h-8 px-2 bg-orange-500 text-white text-xs font-bold rounded-full flex items-center justify-center shadow-lg z-50 border-2 border-white">
-                    {cart.item_count > 99 ? '99+' : cart.item_count}
-                  </span>
-                )}
               </div>
 
               {/* Wallet Balance with Dropdown */}

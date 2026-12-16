@@ -188,7 +188,6 @@ const CartPage = () => {
                   <div className="hidden md:block text-right">
                     <p className="text-sm text-muted-foreground">{t('commerce.subtotal')}</p>
                     <p className="font-bold text-lg">{formatPrice(item.subtotal_fcfa)}</p>
-                    <p className="text-xs text-muted-foreground">≈ ${item.subtotal_usd}</p>
                   </div>
                 </div>
               ))}
@@ -222,7 +221,6 @@ const CartPage = () => {
                         <p className="font-bold text-2xl text-primary" data-testid="cart-total">
                           {formatPrice(cart.total_fcfa)}
                         </p>
-                        <p className="text-sm text-muted-foreground">≈ ${cart.total_usd} USD</p>
                       </div>
                     </div>
                   </div>
