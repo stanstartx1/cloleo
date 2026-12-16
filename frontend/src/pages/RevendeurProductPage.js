@@ -1,6 +1,6 @@
 import { API_URL, API_BASE, WS_URL } from '../config/api';
 import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { ShoppingCart, Heart, Share2, Truck, Shield, MapPin, Star, Minus, Plus, MessageCircle, Store, BadgeCheck, ChevronRight, Tag, X, ArrowLeft, Users, Bell } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -19,6 +19,7 @@ const formatPrice = (price) => new Intl.NumberFormat('fr-FR').format(price);
 const RevendeurProductPage = () => {
   const { productId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { isAuthenticated, token } = useAuth();
   const { startConversation } = useChat();
 
@@ -82,10 +83,24 @@ const RevendeurProductPage = () => {
     fetchProduct();
   }, [fetchProduct]);
 
+  useEffect(() => {
+    if (product && isAuthenticated && location.state?.resumeIntent === 'order') {
+      setShowOrderModal(true);
+      navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    }
+  }, [product, isAuthenticated, location.pathname, location.search, location.state, navigate]);
+
+  const requestLogin = (intent) => navigate('/connexion?tab=login', {
+    state: {
+      from: { pathname: location.pathname, search: location.search, hash: location.hash },
+      ...(intent ? { intent } : {})
+    }
+  });
+
   const handleMakeOffer = () => {
     if (!isAuthenticated) {
       toast.error('Connectez-vous pour faire une offre');
-      navigate('/connexion');
+      requestLogin();
       return;
     }
     setShowOfferModal(true);
@@ -130,7 +145,7 @@ const RevendeurProductPage = () => {
   const handleContactSeller = () => {
     if (!isAuthenticated) {
       toast.error('Connectez-vous pour contacter le vendeur');
-      navigate('/connexion');
+      requestLogin();
       return;
     }
     startConversation(product.revendeur_id, product.id, product.original_name);
@@ -139,7 +154,7 @@ const RevendeurProductPage = () => {
   const handleOrder = () => {
     if (!isAuthenticated) {
       toast.error('Connectez-vous pour commander');
-      navigate('/connexion');
+      requestLogin('order');
       return;
     }
     setShowOrderModal(true);

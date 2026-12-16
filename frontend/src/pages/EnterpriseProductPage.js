@@ -1,6 +1,6 @@
 import { API_URL, API_BASE, WS_URL } from '../config/api';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Link, useParams, useSearchParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ShoppingCart, Heart, Share2, Truck, Shield, MapPin, Star, Minus, Plus, MessageCircle, Store, BadgeCheck, ChevronRight, CreditCard, Tag, X, Send, Loader2, Zap, Copy, Check, Building2, Briefcase, Calendar, Award, Globe, Factory, Users, Package, CheckCircle, Clock, ArrowRight, Play, Info, ZoomIn } from 'lucide-react';
@@ -36,12 +36,14 @@ const EnterpriseProductPage = () => {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { addToCart, loading: cartLoading } = useCart();
   const { isFavorite, toggleFavorite } = useFavorites();
   const { isAuthenticated, token } = useAuth();
   const { startConversation } = useChat();
   
   const chatRef = useRef(null);
+  const resumedActionRef = useRef(null);
 
   const [product, setProduct] = useState(null);
   const [enterprise, setEnterprise] = useState(null);
@@ -112,7 +114,7 @@ const EnterpriseProductPage = () => {
   const handleAddToCart = async () => {
     if (!isAuthenticated) {
       toast.error('Connectez-vous pour ajouter au panier');
-      navigate('/connexion');
+      requestLogin('addToCart');
       return;
     }
     try {
@@ -129,7 +131,7 @@ const EnterpriseProductPage = () => {
   const handleBuyNow = async () => {
     if (!isAuthenticated) {
       toast.error('Connectez-vous pour acheter');
-      navigate('/connexion');
+      requestLogin('buyNow');
       return;
     }
     try {
@@ -154,10 +156,25 @@ const EnterpriseProductPage = () => {
     }
   };
 
+  const requestLogin = (intent) => navigate('/connexion?tab=login', {
+    state: { from: location, ...(intent ? { intent } : {}) }
+  });
+
+  useEffect(() => {
+    const resumeState = location.state;
+    const intent = resumeState?.resumeIntent;
+    if (!product || !isAuthenticated || !['addToCart', 'buyNow'].includes(intent)) return;
+    if (resumedActionRef.current === resumeState) return;
+    resumedActionRef.current = resumeState;
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    if (intent === 'buyNow') handleBuyNow();
+    else handleAddToCart();
+  }, [product, isAuthenticated, location.pathname, location.search, location.state, navigate]);
+
   const handleMakeOffer = () => {
     if (!isAuthenticated) {
       toast.error('Connectez-vous pour faire une offre');
-      navigate('/connexion');
+      requestLogin();
       return;
     }
     setShowOfferModal(true);
@@ -202,7 +219,7 @@ const EnterpriseProductPage = () => {
   const handleContactSeller = () => {
     if (!isAuthenticated) {
       toast.error('Connectez-vous pour contacter le vendeur');
-      navigate('/connexion');
+      requestLogin();
       return;
     }
     startConversation(product.seller_id, product.id, product.name);

@@ -172,7 +172,16 @@ const AuthPage = () => {
   const [registerPhone, setRegisterPhone] = useState('');
   const [registerRole, setRegisterRole] = useState('customer');
 
-  const from = location.state?.from?.pathname || '/';
+  const requestedFrom = location.state?.from;
+  const from = typeof requestedFrom === 'string'
+    ? requestedFrom
+    : requestedFrom?.pathname
+      ? `${requestedFrom.pathname}${requestedFrom.search || ''}${requestedFrom.hash || ''}`
+      : '/';
+  const navigateAfterBuyerAuth = () => navigate(from, {
+    replace: true,
+    state: location.state?.intent ? { resumeIntent: location.state.intent } : undefined
+  });
 
   // Handle URL parameters for tab and role pre-selection
   useEffect(() => {
@@ -214,8 +223,8 @@ const AuthPage = () => {
         console.log('DEBUG: Redirecting enterprise to /enterprise');
         navigate('/enterprise');
       }
-      else if (result.user.role === 'customer') navigate('/');
-      else navigate(from);
+      else if (result.user.role === 'customer') navigateAfterBuyerAuth();
+      else navigateAfterBuyerAuth();
     } else {
       toast.error(result.error || 'Une erreur est survenue');
     }
@@ -241,8 +250,8 @@ const AuthPage = () => {
       else if (result.user.role === 'driver') navigate('/livreur/home');
       else if (result.user.role === 'dropshipper') navigate('/revendeur');
       else if (result.user.role === 'enterprise') navigate('/enterprise');
-      else if (result.user.role === 'customer') navigate('/');
-      else navigate('/');
+      else if (result.user.role === 'customer') navigateAfterBuyerAuth();
+      else navigateAfterBuyerAuth();
     } else {
       toast.error(result.error || 'Une erreur est survenue');
     }
@@ -289,8 +298,8 @@ const AuthPage = () => {
       else if (user.role === 'driver') navigate('/livreur/home');
       else if (user.role === 'dropshipper') navigate('/revendeur');
       else if (user.role === 'enterprise') navigate('/enterprise');
-      else if (user.role === 'customer') navigate('/');
-      else navigate('/');
+      else if (user.role === 'customer') navigateAfterBuyerAuth();
+      else navigateAfterBuyerAuth();
     }
   };
 
@@ -331,8 +340,8 @@ const AuthPage = () => {
       else if (user.role === 'driver') navigate('/livreur/home');
       else if (user.role === 'dropshipper') navigate('/revendeur');
       else if (user.role === 'enterprise') navigate('/enterprise');
-      else if (user.role === 'customer') navigate('/');
-      else navigate('/');
+      else if (user.role === 'customer') navigateAfterBuyerAuth();
+      else navigateAfterBuyerAuth();
     }
   };
 

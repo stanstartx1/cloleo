@@ -1,6 +1,6 @@
 import { API_URL } from '../config/api';
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { 
   ShoppingBag, MapPin, Phone, User, CreditCard, Truck, 
@@ -25,6 +25,7 @@ const formatPrice = (price) => new Intl.NumberFormat('fr-FR').format(price) + ' 
 const CheckoutPage = () => {
   const { t } = useLanguage();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, token } = useAuth();
   const { cart, clearCart, fetchCart } = useCart();
   const mapRef = useRef(null);
@@ -540,12 +541,12 @@ const CheckoutPage = () => {
             </DialogHeader>
             <div className="flex flex-col gap-3 mt-4">
               <Button asChild className="w-full bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600">
-                <Link to="/connexion?tab=login">
+                <Link to="/connexion?tab=login" state={{ from: { pathname: location.pathname, search: location.search, hash: location.hash }, intent: 'checkout' }}>
                   Se connecter
                 </Link>
               </Button>
               <Button asChild variant="outline" className="w-full">
-                <Link to="/connexion?tab=register">
+                <Link to="/connexion?tab=register" state={{ from: { pathname: location.pathname, search: location.search, hash: location.hash }, intent: 'checkout' }}>
                   {t('checkout.createAccount')}
                 </Link>
               </Button>

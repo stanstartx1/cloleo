@@ -1,6 +1,6 @@
 ﻿import { API_URL, API_BASE, WS_URL } from '../config/api';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Link, useParams, useSearchParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ShoppingCart, Heart, Share2, Truck, Shield, MapPin, Star, Minus, Plus, MessageCircle, Store, BadgeCheck, ChevronRight, CreditCard, Tag, X, Send, Loader2, Zap, Copy, Check, Building2, Award, Info, FileText } from 'lucide-react';
@@ -36,6 +36,7 @@ const ProductPage = () => {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { addToCart, loading: cartLoading } = useCart();
   const { isFavorite, toggleFavorite } = useFavorites();
   const { isAuthenticated, token } = useAuth();
@@ -112,6 +113,13 @@ const ProductPage = () => {
     window.scrollTo(0, 0);
   }, [fetchProduct]);
 
+  useEffect(() => {
+    if (product && isAuthenticated && location.state?.resumeIntent === 'buyNow') {
+      setShowQuickCheckout(true);
+      navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    }
+  }, [product, isAuthenticated, location.pathname, location.search, location.state, navigate]);
+
   // Auto-open chat if ?chat=open is in URL
   useEffect(() => {
     if (autoOpenChat && product && isAuthenticated) {
@@ -176,11 +184,18 @@ const ProductPage = () => {
     }
   };
 
+  const requestLogin = (intent) => navigate('/connexion?tab=login', {
+    state: {
+      from: { pathname: location.pathname, search: location.search, hash: location.hash },
+      ...(intent ? { intent } : {})
+    }
+  });
+
   // Contact seller - opens floating chat
   const handleContactSeller = async () => {
     if (!isAuthenticated) {
       toast.error('Connectez-vous pour contacter le vendeur');
-      navigate('/connexion');
+      requestLogin();
       return;
     }
     
@@ -206,7 +221,7 @@ const ProductPage = () => {
   const handleMakeOffer = async () => {
     if (!isAuthenticated) {
       toast.error('Connectez-vous pour faire une offre');
-      navigate('/connexion');
+      requestLogin();
       return;
     }
     setShowOfferModal(true);
@@ -253,7 +268,7 @@ const ProductPage = () => {
     // Open direct checkout modal
     if (!isAuthenticated) {
       toast.error('Veuillez vous connecter pour acheter');
-      navigate('/connexion');
+      requestLogin('buyNow');
       return;
     }
     setShowQuickCheckout(true);
