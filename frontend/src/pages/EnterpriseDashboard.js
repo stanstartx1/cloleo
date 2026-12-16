@@ -552,24 +552,33 @@ const EnterpriseDashboard = () => {
 
 
   const checkSubscriptionPayment = async (sessionId) => {
-
-    try {
-
-      await axios.post(`${API}/subscriptions/verify-payment`, { session_id: sessionId }, {
-
-        headers: { Authorization: `Bearer ${token}` }
-
-      });
-
-      toast.success('Abonnement activé avec succès !');
-
-      refreshUser();
-
-    } catch (error) {
-
-      console.error('Payment verification error:', error);
-
-    }
+    let attempts = 0;
+    const poll = async () => {
+      try {
+        const response = await axios.get(`${API}/subscriptions/status/${encodeURIComponent(sessionId)}`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const status = response.data?.payment_status;
+        if (status === 'paid') {
+          toast.success('Abonnement activé avec succès !');
+          await refreshUser();
+          await fetchDashboard();
+          navigate('/enterprise', { replace: true });
+          return;
+        }
+        if (['failed', 'expired', 'cancelled'].includes(status)) {
+          toast.error('Le paiement n’a pas abouti. Vous pouvez réessayer depuis vos abonnements.');
+          navigate('/enterprise', { replace: true });
+          return;
+        }
+      } catch (error) {
+        console.error('Payment verification error:', error);
+      }
+      attempts += 1;
+      if (attempts < 60) window.setTimeout(poll, 5000);
+      else toast.info('Le paiement est toujours en cours. Le statut sera disponible dans votre espace.');
+    };
+    poll();
 
   };
 
@@ -3964,93 +3973,20 @@ const SubscriptionSection = ({ user, token, onRefresh }) => {
 
   const [loading, setLoading] = useState(false);
 
-  const [selectedPlan, setSelectedPlan] = useState(null);
+  const [plans, setPlans] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    axios.get(`${API}/subscriptions/plans`)
+      .then(response => { if (active) setPlans(Array.isArray(response.data) ? response.data : []); })
+      .catch(error => {
+        console.error('Error fetching subscription plans:', error);
+        if (active) toast.error('Impossible de charger les forfaits. Réessayez plus tard.');
+      });
+    return () => { active = false; };
+  }, []);
 
 
-
-  const plans = [
-
-    {
-
-      id: 'free',
-
-      name: 'Gratuit',
-
-      price: 0,
-
-      features: [
-
-        'Jusqu\'à 10 produits',
-
-        'Commandes illimitées',
-
-        'Support par email',
-
-        'Statistiques basiques'
-
-      ],
-
-      popular: false
-
-    },
-
-    {
-
-      id: 'pro',
-
-      name: 'Pro',
-
-      price: 25000,
-
-      features: [
-
-        'Produits illimités',
-
-        'Commandes illimitées',
-
-        'Support prioritaire',
-
-        'Statistiques avancées',
-
-        'Badge Pro',
-
-        'Mise en avant des produits'
-
-      ],
-
-      popular: true
-
-    },
-
-    {
-
-      id: 'enterprise',
-
-      name: 'Enterprise',
-
-      price: 75000,
-
-      features: [
-
-        'Tout le plan Pro',
-
-        'API dédiée',
-
-        'Account manager',
-
-        'Personnalisation',
-
-        'Formation incluse',
-
-        'SLA garanti'
-
-      ],
-
-      popular: false
-
-    }
-
-  ];
 
 
 
@@ -4064,9 +4000,9 @@ const SubscriptionSection = ({ user, token, onRefresh }) => {
 
     try {
 
-      const response = await axios.post(`${API}/subscriptions/checkout`, 
+      const response = await axios.post(`${API}/subscriptions/checkout`,
 
-        { plan_id: planId },
+        { plan_id: planId, origin_url: window.location.origin },
 
         { headers: { Authorization: `Bearer ${token}` } }
 
@@ -4074,21 +4010,21 @@ const SubscriptionSection = ({ user, token, onRefresh }) => {
 
       
 
-      if (response.data.checkout_url) {
-
-        window.location.href = response.data.checkout_url;
-
-      } else if (response.data.session_id) {
-
-        window.location.href = `/enterprise?session_id=${response.data.session_id}`;
-
+      if (response.data.url) {
+        window.location.assign(response.data.url);
+      } else if (response.data.redirect) {
+        await onRefresh();
+        toast.success('Plan gratuit activé.');
+        window.location.assign(response.data.redirect);
+      } else {
+        throw new Error('Le serveur n’a pas retourné de lien de paiement.');
       }
 
     } catch (error) {
 
       console.error('Subscription error:', error);
 
-      toast.error('Erreur lors de la souscription');
+      toast.error(error.response?.data?.detail || error.message || 'Erreur lors de la souscription');
 
     } finally {
 
@@ -4102,7 +4038,7 @@ const SubscriptionSection = ({ user, token, onRefresh }) => {
 
   const handleCancelSubscription = async () => {
 
-    if (!window.confirm('Voulez-vous vraiment annuler votre abonnement ?')) return;
+    if (!window.confirm('Voulez-vous vraiment passer au plan gratuit ?')) return;
 
     
 
@@ -4110,21 +4046,21 @@ const SubscriptionSection = ({ user, token, onRefresh }) => {
 
     try {
 
-      await axios.post(`${API}/subscriptions/cancel`, {}, {
+      await axios.post(`${API}/subscriptions/checkout`, { plan_id: 'free', origin_url: window.location.origin }, {
 
         headers: { Authorization: `Bearer ${token}` }
 
       });
 
-      toast.success('Abonnement annulé');
+      toast.success('Retour au plan gratuit effectué');
 
-      onRefresh();
+      await onRefresh();
 
     } catch (error) {
 
       console.error('Cancel error:', error);
 
-      toast.error('Erreur lors de l\'annulation');
+      toast.error(error.response?.data?.detail || 'Erreur lors du retour au plan gratuit');
 
     } finally {
 
@@ -4166,7 +4102,7 @@ const SubscriptionSection = ({ user, token, onRefresh }) => {
 
             <XCircle className="w-4 h-4 mr-2" />
 
-            Annuler l'abonnement
+            Passer au plan gratuit
 
           </Button>
 
@@ -4242,7 +4178,7 @@ const SubscriptionSection = ({ user, token, onRefresh }) => {
 
               <p className="text-3xl font-bold text-amber-400">
 
-                {plan.price === 0 ? 'Gratuit' : `${plan.price.toLocaleString()} FCFA`}
+                {Number(plan.price_fcfa || 0) === 0 ? 'Gratuit' : `${Number(plan.price_fcfa).toLocaleString('fr-FR')} FCFA`}
 
                 <span className="text-sm text-slate-400 font-normal">/mois</span>
 
@@ -4254,7 +4190,7 @@ const SubscriptionSection = ({ user, token, onRefresh }) => {
 
             <ul className="space-y-3 mb-6">
 
-              {plan.features.map((feature, index) => (
+              {(plan.features || []).map((feature, index) => (
 
                 <li key={index} className="flex items-center gap-2 text-sm text-slate-300">
 

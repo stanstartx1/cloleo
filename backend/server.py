@@ -1369,7 +1369,7 @@ async def upload_multiple(files: list[UploadFile] = File(...), user: dict = Depe
 
 async def _start_order_saspay_checkout(order: dict, payload: CreateOrder, user: dict):
     origin = (payload.origin_url or "https://cloleo.com").rstrip("/")
-    allowed = {"https://cloleo.com", "https://www.cloleo.com", "http://localhost:3000", "http://localhost:3001"}
+    allowed = {"https://cloleo.com", "https://www.cloleo.com", "http://cloleo.com", "http://www.cloleo.com", "http://localhost:3000", "http://localhost:3001", "http://127.0.0.1:3000", "http://127.0.0.1:8000"}
     if origin not in allowed:
         raise HTTPException(status_code=400, detail="Adresse de retour invalide")
     local_session_id = str(uuid.uuid4())
@@ -7821,6 +7821,7 @@ async def subscription_checkout(payload: dict, user: dict = Depends(require_vend
     plan = plans[plan_id]
     price_fcfa = int(plan.get("price_fcfa") or 0)
     now = _utc()
+    account_return_path = "/enterprise" if user.get("role") == "enterprise" else "/vendeur/abonnement"
     if price_fcfa <= 0:
         await db.users.update_one(
             {"id": user["id"]},
@@ -7831,7 +7832,7 @@ async def subscription_checkout(payload: dict, user: dict = Depends(require_vend
             {"$set": {"seller_id": user["id"], "plan_id": plan_id, "status": "active", "expires_at": None, "updated_at": now}, "$setOnInsert": {"id": str(uuid.uuid4()), "created_at": now}},
             upsert=True,
         )
-        return {"redirect": "/vendeur/abonnement"}
+        return {"redirect": account_return_path}
 
     origin_url = (payload.get("origin_url") or "").rstrip("/")
     allowed_origins = {
@@ -7854,7 +7855,7 @@ async def subscription_checkout(payload: dict, user: dict = Depends(require_vend
             "description": f"Cloléo - abonnement {plan.get('name', plan_id)} (mensuel)",
             "customer_email": user.get("email"),
             "customer_name": user.get("name") or user.get("company_name") or "Vendeur Cloléo",
-            "return_url": f"{origin_url}/vendeur/abonnement?session_id={local_session_id}",
+            "return_url": f"{origin_url}{account_return_path}?session_id={local_session_id}",
             "metadata": {"cloleo_session_id": local_session_id, "seller_id": user["id"], "plan_id": plan_id},
         })
     except SasPayError as exc:
