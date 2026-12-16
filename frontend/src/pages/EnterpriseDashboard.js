@@ -3973,22 +3973,29 @@ const SubscriptionSection = ({ user, token, onRefresh }) => {
 
   const [loading, setLoading] = useState(false);
 
-  const [plans, setPlans] = useState([]);
-
-  useEffect(() => {
-    let active = true;
-    axios.get(`${API}/subscriptions/plans`)
-      .then(response => { if (active) setPlans(Array.isArray(response.data) ? response.data : []); })
-      .catch(error => {
-        console.error('Error fetching subscription plans:', error);
-        if (active) toast.error('Impossible de charger les forfaits. Réessayez plus tard.');
-      });
-    return () => { active = false; };
-  }, []);
-
-
-
-
+  const plans = [
+    {
+      id: 'free',
+      name: 'Gratuit',
+      price_fcfa: 0,
+      features: ["Jusqu'à 10 produits", 'Commandes illimitées', 'Support par email', 'Statistiques basiques'],
+      popular: false
+    },
+    {
+      id: 'pro',
+      name: 'Pro',
+      price_fcfa: 25000,
+      features: ['Produits illimités', 'Commandes illimitées', 'Support prioritaire', 'Statistiques avancées', 'Badge Pro', 'Mise en avant des produits'],
+      popular: true
+    },
+    {
+      id: 'enterprise',
+      name: 'Enterprise',
+      price_fcfa: 75000,
+      features: ['Tout le plan Pro', 'API dédiée', 'Account manager', 'Personnalisation', 'Formation incluse', 'SLA garanti'],
+      popular: false
+    }
+  ];
 
   const currentPlan = user?.subscription_plan || 'free';
 

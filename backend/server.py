@@ -7814,7 +7814,14 @@ async def delete_subscription_plan(plan_id: str, user: dict = Depends(require_ad
 
 async def subscription_checkout(payload: dict, user: dict = Depends(require_vendor)):
     plan_id = payload.get("plan_id", "free")
-    plans = {p["id"]: p for p in await subscription_plans()}
+    if user.get("role") == "enterprise":
+        plans = {
+            "free": {"id": "free", "name": "Gratuit", "price_fcfa": 0},
+            "pro": {"id": "pro", "name": "Pro", "price_fcfa": 25000},
+            "enterprise": {"id": "enterprise", "name": "Enterprise", "price_fcfa": 75000},
+        }
+    else:
+        plans = {p["id"]: p for p in await subscription_plans()}
     if plan_id not in plans:
         raise HTTPException(status_code=400, detail="Plan invalide")
 
