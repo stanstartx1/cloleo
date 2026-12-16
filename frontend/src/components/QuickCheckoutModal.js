@@ -5,7 +5,7 @@ import axios from 'axios';
 import {
   X, MapPin, Phone, User, CreditCard, Truck,
   CheckCircle, Loader2, Package, Navigation, Zap,
-  Minus, Plus, ShoppingBag, Banknote
+  Minus, Plus, ShoppingBag
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button } from './ui/button';
@@ -417,7 +417,7 @@ const QuickCheckoutModal = ({ product, quantity: initialQuantity = 1, onClose, o
                 : 'border-gray-200 hover:border-gray-300'
             }`}
           >
-            <Banknote className="w-10 h-10 shrink-0 text-orange-500" aria-hidden="true" />
+            <img src="/paiement-livraison.jpeg" alt="Paiement à la livraison" className="h-14 w-14 shrink-0 rounded-full object-contain" />
             <p className="font-medium text-xs sm:text-sm leading-tight text-center">Paiement à la livraison</p>
           </button>
           <button
@@ -428,7 +428,7 @@ const QuickCheckoutModal = ({ product, quantity: initialQuantity = 1, onClose, o
                 : 'border-gray-200 hover:border-gray-300'
             }`}
           >
-            <img src="/mobile.jpeg" alt="Réseaux Mobile Money disponibles" className="w-12 h-12 shrink-0 object-contain" />
+            <img src="/paiement-mobile-money.jpeg" alt="Réseaux Mobile Money disponibles" className="h-14 w-14 shrink-0 object-contain" />
             <p className="font-medium text-xs sm:text-sm leading-tight text-center">Mobile Money sécurisé SasPay</p>
           </button>
         </div>
