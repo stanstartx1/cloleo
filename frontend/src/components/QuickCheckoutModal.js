@@ -411,25 +411,25 @@ const QuickCheckoutModal = ({ product, quantity: initialQuantity = 1, onClose, o
         <div className="grid grid-cols-2 gap-3">
           <button
             onClick={() => setFormData(prev => ({ ...prev, paymentMethod: 'cash' }))}
-            className={`p-4 rounded-xl border-2 transition-all ${
+            className={`flex min-h-[132px] flex-col items-center justify-center gap-2 p-3 text-center sm:p-4 rounded-xl border-2 transition-all ${
               formData.paymentMethod === 'cash'
                 ? 'border-orange-500 bg-orange-50'
                 : 'border-gray-200 hover:border-gray-300'
             }`}
           >
-            <Banknote className="w-6 h-6 mx-auto mb-2 text-orange-500" />
-            <p className="font-medium text-sm">Paiement à la livraison</p>
+            <Banknote className="w-10 h-10 shrink-0 text-orange-500" aria-hidden="true" />
+            <p className="font-medium text-xs sm:text-sm leading-tight text-center">Paiement à la livraison</p>
           </button>
           <button
             onClick={() => setFormData(prev => ({ ...prev, paymentMethod: 'saspay' }))}
-            className={`p-4 rounded-xl border-2 transition-all ${
+            className={`flex min-h-[132px] flex-col items-center justify-center gap-2 p-3 text-center sm:p-4 rounded-xl border-2 transition-all ${
               formData.paymentMethod === 'saspay'
                 ? 'border-orange-500 bg-orange-50'
                 : 'border-gray-200 hover:border-gray-300'
             }`}
           >
-            <img src="/mobile.jpeg" alt="Mobile Money" className="w-6 h-6 mx-auto mb-2 object-contain" />
-            <p className="font-medium text-sm">Mobile Money sécurisé SasPay</p>
+            <img src="/mobile.jpeg" alt="Réseaux Mobile Money disponibles" className="w-12 h-12 shrink-0 object-contain" />
+            <p className="font-medium text-xs sm:text-sm leading-tight text-center">Mobile Money sécurisé SasPay</p>
           </button>
         </div>
       </div>

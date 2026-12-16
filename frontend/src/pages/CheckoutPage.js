@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { 
-  ShoppingBag, MapPin, Phone, User, CreditCard, Truck, 
+  ShoppingBag, MapPin, Phone, User, CreditCard, Truck, Banknote,
   ArrowLeft, CheckCircle, Loader2, Package, Clock, Navigation,
   LogIn
 } from 'lucide-react';
@@ -406,8 +406,8 @@ const CheckoutPage = () => {
                     data-testid="payment-cash"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
-                        ??
+                      <div className="w-14 h-14 shrink-0 bg-green-100 rounded-full flex items-center justify-center">
+                        <Banknote className="w-8 h-8 text-green-700" aria-hidden="true" />
                       </div>
                       <div>
                         <p className="font-medium">{t('checkout.cashOnDelivery')}</p>
@@ -427,8 +427,8 @@ const CheckoutPage = () => {
                     data-testid="payment-saspay"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
-                        ??
+                      <div className="w-14 h-14 shrink-0 bg-blue-100 rounded-full flex items-center justify-center overflow-hidden">
+                        <img src="/mobile.jpeg" alt="" className="w-12 h-12 object-contain" />
                       </div>
                       <div>
                         <p className="font-medium">Mobile Money sécurisé</p>
