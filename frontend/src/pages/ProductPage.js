@@ -358,9 +358,9 @@ const ProductPage = () => {
         </div>
       </div>
 
-      <div className="container mx-auto px-4">
+      <div className="container mx-auto px-0 sm:px-4">
         {/* Breadcrumb */}
-        <nav className="flex items-center text-sm text-muted-foreground mb-6 flex-wrap">
+        <nav className="flex items-center text-sm text-muted-foreground mb-6 flex-wrap px-4 sm:px-0">
           <Link to="/" className="hover:text-primary">Accueil</Link>
           <span className="mx-2">/</span>
           <Link to="/categories" className="hover:text-primary">Catégories</Link>
@@ -388,10 +388,11 @@ const ProductPage = () => {
         </nav>
 
         {/* Product Details */}
-        <div className="grid lg:grid-cols-2 gap-8 lg:gap-12 mb-16">
+        <div className="grid lg:grid-cols-2 gap-0 sm:gap-8 lg:gap-12 mb-16">
           {/* Images */}
           <div>
-            <div className="product-gallery-main mb-4 bg-muted rounded-2xl relative overflow-hidden">
+            <h1 className="mx-4 mb-3 text-xl font-bold leading-tight text-slate-900 md:hidden" data-testid="product-title-mobile">{product.name}</h1>
+            <div className="product-gallery-main mb-2 sm:mb-4 bg-muted rounded-none sm:rounded-2xl relative overflow-hidden">
               <img
                 src={product.images?.[selectedImage] || 'https://via.placeholder.com/600'}
                 alt={product.name}
@@ -417,7 +418,7 @@ const ProductPage = () => {
                 </button>
               )}
             </div>
-            <div className="product-gallery-thumbnails flex justify-center gap-2 overflow-x-auto py-2">
+            <div className="product-gallery-thumbnails flex justify-start sm:justify-center gap-2 overflow-x-auto px-4 sm:px-0 py-2">
               {product.images?.map((image, index) => (
                 <button
                   key={index}
@@ -436,7 +437,7 @@ const ProductPage = () => {
 
             {/* Seller Products - Below images to use empty space */}
             {sellerProducts.length > 0 && (
-              <div className="mt-6">
+              <div className="mt-6 px-4 sm:px-0">
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-sm font-bold text-slate-800">Plus de produits de ce vendeur</h3>
                   {product?.seller_id && (
@@ -476,7 +477,7 @@ const ProductPage = () => {
           </div>
 
           {/* Info */}
-          <div>
+          <div className="px-4 pt-4 lg:px-0 lg:pt-0">
             {/* Badges */}
             <div className="flex items-center gap-2 mb-4">
               {product.wholesale_enabled && (
@@ -496,7 +497,7 @@ const ProductPage = () => {
             </div>
 
             {/* Title */}
-            <h1 className="text-2xl md:text-3xl font-bold mb-4" data-testid="product-title">{product.name}</h1>
+            <h1 className="hidden md:mb-4 md:block md:text-2xl md:font-bold lg:text-3xl" data-testid="product-title">{product.name}</h1>
 
             {(originCountry || originName) && (
               <div className="mb-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-slate-200 text-sm">
