@@ -41,7 +41,7 @@ const ProductPage = () => {
   const { isFavorite, toggleFavorite } = useFavorites();
   const { isAuthenticated, token } = useAuth();
   const { startConversation } = useChat();
-  
+
   // Ref for chat component to auto-open
   const chatRef = useRef(null);
 
@@ -55,16 +55,16 @@ const ProductPage = () => {
   const [selectedAttributes, setSelectedAttributes] = useState({});
   const [autoOpenChat, setAutoOpenChat] = useState(searchParams.get('chat') === 'open');
   const [isSlideshowPaused, setIsSlideshowPaused] = useState(false);
-  
+
   // Offer modal state
   const [showOfferModal, setShowOfferModal] = useState(false);
   const [offerPrice, setOfferPrice] = useState('');
   const [offerMessage, setOfferMessage] = useState('');
   const [sendingOffer, setSendingOffer] = useState(false);
-  
+
   // Quick checkout modal state
   const [showQuickCheckout, setShowQuickCheckout] = useState(false);
-  
+
   // Animation states for buttons
   const [addToCartSuccess, setAddToCartSuccess] = useState(false);
   const [buyNowSuccess, setBuyNowSuccess] = useState(false);
@@ -81,7 +81,7 @@ const ProductPage = () => {
       setProduct(productRes.data);
       setSimilarProducts(similarRes.data || []);
       setAlsoBought(alsoBoughtRes.data || []);
-      
+
       // Fetch seller products
       if (productRes.data?.seller_id) {
         try {
@@ -198,7 +198,7 @@ const ProductPage = () => {
       requestLogin();
       return;
     }
-    
+
     try {
       const conversation = await startConversation(product.id, null, {
         seller_name: product.seller_name,
@@ -248,7 +248,7 @@ const ProductPage = () => {
       }, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      
+
       toast.success('Offre envoyée au vendeur !', {
         description: `Vous serez notifié dès que le vendeur répondra.`
       });
@@ -390,7 +390,7 @@ const ProductPage = () => {
         {/* Product Details */}
         <div className="grid lg:grid-cols-2 gap-0 sm:gap-8 lg:gap-12 mb-16">
           {/* Images */}
-          <div>
+          <div className="order-1">
             <h1 className="mx-4 mb-3 text-xl font-bold leading-tight text-slate-900 md:hidden" data-testid="product-title-mobile">{product.name}</h1>
             <div className="product-gallery-main mb-2 sm:mb-4 bg-muted rounded-none sm:rounded-2xl relative overflow-hidden">
               <img
@@ -435,9 +435,9 @@ const ProductPage = () => {
               ))}
             </div>
 
-            {/* Seller Products - Below images to use empty space */}
+            {/* Seller Products - tablet and desktop placement */}
             {sellerProducts.length > 0 && (
-              <div className="mt-6 px-4 sm:px-0">
+              <div className="hidden md:block mt-6 px-4 sm:px-0">
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-sm font-bold text-slate-800">Plus de produits de ce vendeur</h3>
                   {product?.seller_id && (
@@ -477,7 +477,7 @@ const ProductPage = () => {
           </div>
 
           {/* Info */}
-          <div className="px-4 pt-4 lg:px-0 lg:pt-0">
+          <div className="order-3 px-4 pt-4 md:order-2 lg:px-0 lg:pt-0">
             {/* Badges */}
             <div className="flex items-center gap-2 mb-4">
               {product.wholesale_enabled && (
@@ -602,7 +602,7 @@ const ProductPage = () => {
                     textSize="text-lg"
                     className="shadow-md"
                   />
-                  
+
                   {/* Seller Info */}
                   <div>
                     <div className="flex items-center gap-1.5">
@@ -616,12 +616,12 @@ const ProductPage = () => {
                     </p>
                   </div>
                 </div>
-                
+
                 {/* Visit Shop Button */}
                 {product.seller_id && product.seller_id !== 'system' && (
                   <div className="flex gap-2">
                     {product.seller_role === 'enterprise' ? (
-                      <Link 
+                      <Link
                         to={`/enterprise/shop/${product.seller_id}`}
                         className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-full text-sm font-medium hover:from-green-600 hover:to-emerald-600 transition-all shadow-md hover:shadow-lg"
                         data-testid="visit-enterprise-shop-btn"
@@ -631,7 +631,7 @@ const ProductPage = () => {
                         <ChevronRight className="w-4 h-4" />
                       </Link>
                     ) : (
-                      <Link 
+                      <Link
                         to={`/vendeur-boutique/${product.seller_id}`}
                         className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-orange-500 to-amber-500 text-white rounded-full text-sm font-medium hover:from-orange-600 hover:to-amber-600 transition-all shadow-md hover:shadow-lg"
                         data-testid="visit-vendor-shop-btn"
@@ -790,7 +790,7 @@ const ProductPage = () => {
                     </motion.div>
                   )}
                 </AnimatePresence>
-                
+
                 {/* Success ripple effect */}
                 {addToCartSuccess && (
                   <motion.div
@@ -827,7 +827,7 @@ const ProductPage = () => {
                   </motion.div>
                 </AnimatePresence>
               </motion.button>
-              
+
               <motion.button
                 className="h-11 w-11 rounded-md border flex items-center justify-center hover:bg-accent hover:text-accent-foreground"
                 onClick={handleShare}
@@ -837,7 +837,7 @@ const ProductPage = () => {
                 <Share2 className="w-5 h-5" />
               </motion.button>
             </div>
-            
+
             {/* Buy Now Button - Direct Purchase with Confetti */}
             <div className="relative">
               {/* Confetti Particles */}
@@ -855,19 +855,19 @@ const ProductPage = () => {
                       backgroundColor: particle.color,
                     }}
                     initial={{ x: 0, y: 0, scale: 0, rotate: 0, opacity: 1 }}
-                    animate={{ 
-                      x: particle.x, 
-                      y: particle.y, 
+                    animate={{
+                      x: particle.x,
+                      y: particle.y,
                       scale: particle.scale,
                       rotate: particle.rotation,
-                      opacity: 0 
+                      opacity: 0
                     }}
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.8, ease: "easeOut" }}
                   />
                 ))}
               </AnimatePresence>
-              
+
               <motion.button
                 className={cn(
                   "w-full h-14 rounded-md text-lg font-semibold flex items-center justify-center gap-2 relative overflow-hidden",
@@ -913,7 +913,7 @@ const ProductPage = () => {
                     </motion.div>
                   )}
                 </AnimatePresence>
-                
+
                 {/* Shimmer effect */}
                 <motion.div
                   className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent"
@@ -923,22 +923,22 @@ const ProductPage = () => {
                 />
               </motion.button>
             </div>
-            
+
             <p className="text-center text-sm text-gray-500 mb-6 mt-4">
               Achetez immédiatement sans passer par le panier
             </p>
 
             {/* Secondary actions */}
             <div className="flex flex-wrap gap-3 mb-6">
-              <Button 
-                variant="secondary" 
+              <Button
+                variant="secondary"
                 className="flex-1 hover:bg-orange-50 hover:text-orange-600 hover:border-orange-200"
                 onClick={handleMakeOffer}
                 data-testid="make-offer-btn"
               >
                 <Tag className="w-4 h-4 mr-2" /> Faire une offre
               </Button>
-              <Button 
+              <Button
                 className="flex-1 text-white font-semibold bg-gradient-to-r from-fuchsia-600 via-orange-500 to-amber-500 hover:from-fuchsia-700 hover:via-orange-600 hover:to-amber-600 shadow-lg shadow-orange-500/30"
                 onClick={handleContactSeller}
                 data-testid="contact-seller-btn"
@@ -948,114 +948,112 @@ const ProductPage = () => {
               </Button>
             </div>
 
-            <div className="mb-6">
+            <div className="hidden md:block mb-6">
               <ProductLocationMap product={product} />
             </div>
           </div>
-        </div>
-
         {/* Product tabs */}
-        <Tabs defaultValue="details" className="mb-16">
-          <TabsList className="w-full justify-start overflow-x-auto border-b rounded-none bg-transparent h-auto p-0 mb-6">
-            <TabsTrigger value="details" className="shrink-0 whitespace-nowrap rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 sm:px-6 py-3">
+        <Tabs defaultValue="details" className="order-2 mx-0 mb-10 w-full border-y border-cyan-900/70 bg-[#0b1426] px-4 py-5 text-slate-100 md:order-3 md:mb-16 md:border-0 md:bg-transparent md:px-0 md:py-0 md:text-foreground lg:col-span-2">
+          <TabsList className="mb-5 flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-none border-b border-cyan-900/70 bg-transparent p-0 md:mb-6 md:border-slate-200">
+            <TabsTrigger value="details" className="shrink-0 whitespace-nowrap rounded-none border-b-2 border-transparent data-[state=active]:border-cyan-400 data-[state=active]:bg-transparent data-[state=active]:text-cyan-300 px-4 py-3 text-slate-400 md:data-[state=active]:border-primary md:data-[state=active]:text-primary md:px-6">
               Détails
             </TabsTrigger>
-            <TabsTrigger value="description" className="shrink-0 whitespace-nowrap rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 sm:px-6 py-3">
+            <TabsTrigger value="description" className="shrink-0 whitespace-nowrap rounded-none border-b-2 border-transparent data-[state=active]:border-cyan-400 data-[state=active]:bg-transparent data-[state=active]:text-cyan-300 px-4 py-3 text-slate-400 md:data-[state=active]:border-primary md:data-[state=active]:text-primary md:px-6">
               Description
             </TabsTrigger>
-            <TabsTrigger value="reviews" className="shrink-0 whitespace-nowrap rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 sm:px-6 py-3">
+            <TabsTrigger value="reviews" className="shrink-0 whitespace-nowrap rounded-none border-b-2 border-transparent data-[state=active]:border-cyan-400 data-[state=active]:bg-transparent data-[state=active]:text-cyan-300 px-4 py-3 text-slate-400 md:data-[state=active]:border-primary md:data-[state=active]:text-primary md:px-6">
               Avis ({product.review_count || 0})
             </TabsTrigger>
           </TabsList>
-          <TabsContent value="description" className="prose max-w-none">
-            <p className="text-muted-foreground leading-relaxed">{product.description}</p>
+          <TabsContent value="description" className="prose max-w-none rounded-2xl border border-cyan-900/70 bg-[#10243a] p-5 text-slate-100 prose-headings:text-cyan-300 prose-p:text-slate-200 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:text-foreground">
+            <p className="leading-relaxed text-slate-200 md:text-muted-foreground">{product.description}</p>
           </TabsContent>
           <TabsContent value="details">
             <div className="grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-              <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
-                <p className="text-xs text-slate-500 font-medium">État</p>
-                <p className="font-semibold text-slate-900 capitalize">{product.condition}</p>
+              <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
+                <p className="text-xs font-medium text-cyan-300 md:text-slate-500">État</p>
+                <p className="font-semibold text-slate-100 md:text-slate-900 capitalize">{product.condition}</p>
               </div>
-              <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
-                <p className="text-xs text-slate-500 font-medium">Vendeur</p>
-                <p className="font-semibold text-slate-900">{product.seller_name}</p>
+              <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
+                <p className="text-xs font-medium text-cyan-300 md:text-slate-500">Vendeur</p>
+                <p className="font-semibold text-slate-100 md:text-slate-900">{product.seller_name}</p>
               </div>
               {product.brand && (
-                <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
-                  <p className="text-xs text-slate-500 font-medium">Marque</p>
-                  <p className="font-semibold text-slate-900">{product.brand}</p>
+                <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
+                  <p className="text-xs font-medium text-cyan-300 md:text-slate-500">Marque</p>
+                  <p className="font-semibold text-slate-100 md:text-slate-900">{product.brand}</p>
                 </div>
               )}
               {product.model && (
-                <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
-                  <p className="text-xs text-slate-500 font-medium">Modèle</p>
-                  <p className="font-semibold text-slate-900">{product.model}</p>
+                <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
+                  <p className="text-xs font-medium text-cyan-300 md:text-slate-500">Modèle</p>
+                  <p className="font-semibold text-slate-100 md:text-slate-900">{product.model}</p>
                 </div>
               )}
               {product.sku && (
-                <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
-                  <p className="text-xs text-slate-500 font-medium">SKU</p>
-                  <p className="font-semibold text-slate-900">{product.sku}</p>
+                <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
+                  <p className="text-xs font-medium text-cyan-300 md:text-slate-500">SKU</p>
+                  <p className="font-semibold text-slate-100 md:text-slate-900">{product.sku}</p>
                 </div>
               )}
               {product.ean && (
-                <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
-                  <p className="text-xs text-slate-500 font-medium">EAN / ISBN</p>
-                  <p className="font-semibold text-slate-900">{product.ean}</p>
+                <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
+                  <p className="text-xs font-medium text-cyan-300 md:text-slate-500">EAN / ISBN</p>
+                  <p className="font-semibold text-slate-100 md:text-slate-900">{product.ean}</p>
                 </div>
               )}
               {product.weight && (
-                <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
-                  <p className="text-xs text-slate-500 font-medium">Poids</p>
-                  <p className="font-semibold text-slate-900">{product.weight}</p>
+                <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
+                  <p className="text-xs font-medium text-cyan-300 md:text-slate-500">Poids</p>
+                  <p className="font-semibold text-slate-100 md:text-slate-900">{product.weight}</p>
                 </div>
               )}
               {product.dimensions && (
-                <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
-                  <p className="text-xs text-slate-500 font-medium">Dimensions</p>
-                  <p className="font-semibold text-slate-900">{product.dimensions}</p>
+                <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
+                  <p className="text-xs font-medium text-cyan-300 md:text-slate-500">Dimensions</p>
+                  <p className="font-semibold text-slate-100 md:text-slate-900">{product.dimensions}</p>
                 </div>
               )}
               {product.warranty && (
-                <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
-                  <p className="text-xs text-slate-500 font-medium">Garantie</p>
-                  <p className="font-semibold text-slate-900">{product.warranty}</p>
+                <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
+                  <p className="text-xs font-medium text-cyan-300 md:text-slate-500">Garantie</p>
+                  <p className="font-semibold text-slate-100 md:text-slate-900">{product.warranty}</p>
                 </div>
               )}
               {product.material && (
-                <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
-                  <p className="text-xs text-slate-500 font-medium">Matériau</p>
-                  <p className="font-semibold text-slate-900">{product.material}</p>
+                <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
+                  <p className="text-xs font-medium text-cyan-300 md:text-slate-500">Matériau</p>
+                  <p className="font-semibold text-slate-100 md:text-slate-900">{product.material}</p>
                 </div>
               )}
               {product.color && (
-                <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
-                  <p className="text-xs text-slate-500 font-medium">Couleur</p>
-                  <p className="font-semibold text-slate-900">{product.color}</p>
+                <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
+                  <p className="text-xs font-medium text-cyan-300 md:text-slate-500">Couleur</p>
+                  <p className="font-semibold text-slate-100 md:text-slate-900">{product.color}</p>
                 </div>
               )}
               {product.category && (
-                <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
-                  <p className="text-xs text-slate-500 font-medium">Catégorie</p>
-                  <p className="font-semibold text-slate-900">{product.category}</p>
+                <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
+                  <p className="text-xs font-medium text-cyan-300 md:text-slate-500">Catégorie</p>
+                  <p className="font-semibold text-slate-100 md:text-slate-900">{product.category}</p>
                 </div>
               )}
               {product.subcategory && (
-                <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
-                  <p className="text-xs text-slate-500 font-medium">Sous-catégorie</p>
-                  <p className="font-semibold text-slate-900">{product.subcategory}</p>
+                <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
+                  <p className="text-xs font-medium text-cyan-300 md:text-slate-500">Sous-catégorie</p>
+                  <p className="font-semibold text-slate-100 md:text-slate-900">{product.subcategory}</p>
                 </div>
               )}
               {Object.entries(product.custom_attributes || {})
                 .filter(([, value]) => value != null && (typeof value !== 'string' || value.trim() !== '') && (!Array.isArray(value) || value.length > 0))
                 .map(([label, value]) => (
-                <div key={label} className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
-                  <p className="text-xs text-slate-500 font-medium capitalize">{label.replace(/_/g, ' ')}</p>
-                  <p className="font-semibold text-slate-900 truncate">{Array.isArray(value) ? value.join(', ') : String(value)}</p>
+                <div key={label} className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
+                  <p className="text-xs font-medium text-cyan-300 md:text-slate-500 capitalize">{label.replace(/_/g, ' ')}</p>
+                  <p className="font-semibold text-slate-100 md:text-slate-900 truncate">{Array.isArray(value) ? value.join(', ') : String(value)}</p>
                 </div>
               ))}
             </div>
-            
+
             {/* Enterprise-specific sections */}
             {product.specifications && (
               <div className="mt-6 p-4 bg-gradient-to-br from-amber-50 to-orange-50 rounded-lg border border-amber-200">
@@ -1066,7 +1064,7 @@ const ProductPage = () => {
                 <p className="text-sm text-slate-700 whitespace-pre-line">{product.specifications}</p>
               </div>
             )}
-            
+
             {product.certifications && (
               <div className="mt-4 p-4 bg-gradient-to-br from-green-50 to-emerald-50 rounded-lg border border-green-200">
                 <h3 className="font-semibold mb-2 text-slate-900 flex items-center gap-2">
@@ -1076,7 +1074,7 @@ const ProductPage = () => {
                 <p className="text-sm text-slate-700 whitespace-pre-line">{product.certifications}</p>
               </div>
             )}
-            
+
             {product.documentation && (
               <div className="mt-4 p-4 bg-gradient-to-br from-blue-50 to-cyan-50 rounded-lg border border-blue-200">
                 <h3 className="font-semibold mb-2 text-slate-900 flex items-center gap-2">
@@ -1086,20 +1084,20 @@ const ProductPage = () => {
                 <p className="text-sm text-slate-700 whitespace-pre-line">{product.documentation}</p>
               </div>
             )}
-            
+
             {product.faq && (
               <div className="mt-6 p-6 bg-muted/30 rounded-lg">
                 <h3 className="font-semibold mb-3">FAQ produit</h3>
                 <p className="text-sm text-muted-foreground whitespace-pre-line">{product.faq}</p>
               </div>
             )}
-            
+
             {product.video_url && (
               <div className="mt-6 p-6 bg-muted/30 rounded-lg">
                 <h3 className="font-semibold mb-3">Vidéo</h3>
-                <a 
-                  href={product.video_url} 
-                  target="_blank" 
+                <a
+                  href={product.video_url}
+                  target="_blank"
                   rel="noopener noreferrer"
                   className="text-sm text-primary hover:underline"
                 >
@@ -1139,6 +1137,47 @@ const ProductPage = () => {
             <ReviewSection productId={product.id} />
           </TabsContent>
         </Tabs>
+        </div>
+
+        {/* Seller Products - mobile placement before similar products */}
+        {sellerProducts.length > 0 && (
+          <div className="md:hidden mb-10 px-4">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-bold text-slate-800">Plus de produits de ce vendeur</h3>
+              {product?.seller_id && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navigate(`/vendeur-boutique/${product.seller_id}`)}
+                  className="flex items-center gap-1 text-xs h-7 px-2"
+                >
+                  <Store className="w-3 h-3" />
+                  Voir la boutique
+                  <ChevronRight className="w-3 h-3" />
+                </Button>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {sellerProducts.slice(0, 4).map((p) => (
+                <Link key={p.id} to={`/produit/${p.id}`} className="group">
+                  <div className="bg-white rounded-md border border-slate-200 overflow-hidden hover:shadow-md transition-shadow">
+                    <div className="aspect-square bg-slate-100">
+                      <img
+                        src={p.images?.[0] || 'https://via.placeholder.com/150'}
+                        alt={p.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                      />
+                    </div>
+                    <div className="p-1.5">
+                      <p className="text-[10px] font-medium text-slate-800 line-clamp-1 mb-0.5">{p.name}</p>
+                      <p className="text-[10px] font-bold text-orange-600">{formatPrice(p.promo_price_fcfa || p.price_fcfa)}</p>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Similar Products */}
         {similarProducts.length > 0 && (
@@ -1171,7 +1210,7 @@ const ProductPage = () => {
               <div className="flex items-center justify-between mb-6">
                 <h2 className="text-2xl font-bold text-slate-900">À propos de l'entreprise</h2>
                 <div className="flex gap-2">
-                  <Link 
+                  <Link
                     to={`/enterprise/shop/${product.seller_id}`}
                     className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-orange-500 to-amber-500 text-white rounded-full text-sm font-medium hover:from-orange-600 hover:to-amber-600 transition-all shadow-md"
                   >
@@ -1179,7 +1218,7 @@ const ProductPage = () => {
                     Voir la boutique
                     <ChevronRight className="w-4 h-4" />
                   </Link>
-                  <Link 
+                  <Link
                     to={`/enterprise/profile/${product.seller_id}`}
                     className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-full text-sm font-medium hover:from-green-600 hover:to-emerald-600 transition-all shadow-md"
                   >
@@ -1309,9 +1348,9 @@ const ProductPage = () => {
                     {product.video_url && (
                       <div className="bg-white rounded-lg p-4 border border-slate-200">
                         <p className="text-sm text-slate-600 mb-1">Vidéo produit</p>
-                        <a 
-                          href={product.video_url} 
-                          target="_blank" 
+                        <a
+                          href={product.video_url}
+                          target="_blank"
                           rel="noopener noreferrer"
                           className="text-sm text-amber-600 hover:underline"
                         >
@@ -1342,7 +1381,7 @@ const ProductPage = () => {
                   <p className="text-sm text-muted-foreground">Proposez votre prix au vendeur</p>
                 </div>
               </div>
-              <button 
+              <button
                 onClick={() => setShowOfferModal(false)}
                 className="p-2 hover:bg-gray-100 rounded-full transition-colors"
               >
@@ -1353,8 +1392,8 @@ const ProductPage = () => {
             {/* Product Info */}
             <div className="p-4 bg-gray-50 flex items-center gap-3">
               {product.images?.[0] && (
-                <img 
-                  src={product.images[0]} 
+                <img
+                  src={product.images[0]}
                   alt={product.name}
                   className="w-16 h-16 rounded-lg object-cover"
                 />
