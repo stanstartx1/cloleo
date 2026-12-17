@@ -953,103 +953,103 @@ const ProductPage = () => {
             </div>
           </div>
         {/* Product tabs */}
-        <Tabs defaultValue="details" className="order-2 mx-0 mb-10 w-full border-y border-cyan-900/70 bg-[#0b1426] px-4 py-5 text-slate-100 md:order-3 md:mb-16 md:border-0 md:bg-transparent md:px-0 md:py-0 md:text-foreground lg:col-span-2">
-          <TabsList className="mb-5 flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-none border-b border-cyan-900/70 bg-transparent p-0 md:mb-6 md:border-slate-200">
-            <TabsTrigger value="details" className="shrink-0 whitespace-nowrap rounded-none border-b-2 border-transparent data-[state=active]:border-cyan-400 data-[state=active]:bg-transparent data-[state=active]:text-cyan-300 px-4 py-3 text-slate-400 md:data-[state=active]:border-primary md:data-[state=active]:text-primary md:px-6">
+        <Tabs defaultValue="details" className="order-2 mx-0 mb-10 w-full px-4 py-4 text-foreground md:order-3 md:mb-16 md:px-0 md:py-0 lg:col-span-2">
+          <TabsList className="mb-6 flex h-auto w-full justify-start overflow-x-auto rounded-none border-b border-slate-200 bg-transparent p-0">
+            <TabsTrigger value="details" className="shrink-0 whitespace-nowrap rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 sm:px-6 py-3">
               Détails
             </TabsTrigger>
-            <TabsTrigger value="description" className="shrink-0 whitespace-nowrap rounded-none border-b-2 border-transparent data-[state=active]:border-cyan-400 data-[state=active]:bg-transparent data-[state=active]:text-cyan-300 px-4 py-3 text-slate-400 md:data-[state=active]:border-primary md:data-[state=active]:text-primary md:px-6">
+            <TabsTrigger value="description" className="shrink-0 whitespace-nowrap rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 sm:px-6 py-3">
               Description
             </TabsTrigger>
-            <TabsTrigger value="reviews" className="shrink-0 whitespace-nowrap rounded-none border-b-2 border-transparent data-[state=active]:border-cyan-400 data-[state=active]:bg-transparent data-[state=active]:text-cyan-300 px-4 py-3 text-slate-400 md:data-[state=active]:border-primary md:data-[state=active]:text-primary md:px-6">
+            <TabsTrigger value="reviews" className="shrink-0 whitespace-nowrap rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 sm:px-6 py-3">
               Avis ({product.review_count || 0})
             </TabsTrigger>
           </TabsList>
-          <TabsContent value="description" className="prose max-w-none rounded-2xl border border-cyan-900/70 bg-[#10243a] p-5 text-slate-100 prose-headings:text-cyan-300 prose-p:text-slate-200 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:text-foreground">
-            <p className="leading-relaxed text-slate-200 md:text-muted-foreground">{product.description}</p>
+          <TabsContent value="description" className="prose max-w-none">
+            <p className="text-muted-foreground leading-relaxed">{product.description}</p>
           </TabsContent>
           <TabsContent value="details">
             <div className="grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-              <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
-                <p className="text-xs font-medium text-cyan-300 md:text-slate-500">État</p>
-                <p className="font-semibold text-slate-100 md:text-slate-900 capitalize">{product.condition}</p>
+              <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
+                <p className="text-xs text-slate-500 font-medium">État</p>
+                <p className="font-semibold text-slate-900 capitalize">{product.condition}</p>
               </div>
-              <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
-                <p className="text-xs font-medium text-cyan-300 md:text-slate-500">Vendeur</p>
-                <p className="font-semibold text-slate-100 md:text-slate-900">{product.seller_name}</p>
+              <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
+                <p className="text-xs text-slate-500 font-medium">Vendeur</p>
+                <p className="font-semibold text-slate-900">{product.seller_name}</p>
               </div>
               {product.brand && (
-                <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
-                  <p className="text-xs font-medium text-cyan-300 md:text-slate-500">Marque</p>
-                  <p className="font-semibold text-slate-100 md:text-slate-900">{product.brand}</p>
+                <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
+                  <p className="text-xs text-slate-500 font-medium">Marque</p>
+                  <p className="font-semibold text-slate-900">{product.brand}</p>
                 </div>
               )}
               {product.model && (
-                <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
-                  <p className="text-xs font-medium text-cyan-300 md:text-slate-500">Modèle</p>
-                  <p className="font-semibold text-slate-100 md:text-slate-900">{product.model}</p>
+                <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
+                  <p className="text-xs text-slate-500 font-medium">Modèle</p>
+                  <p className="font-semibold text-slate-900">{product.model}</p>
                 </div>
               )}
               {product.sku && (
-                <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
-                  <p className="text-xs font-medium text-cyan-300 md:text-slate-500">SKU</p>
-                  <p className="font-semibold text-slate-100 md:text-slate-900">{product.sku}</p>
+                <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
+                  <p className="text-xs text-slate-500 font-medium">SKU</p>
+                  <p className="font-semibold text-slate-900">{product.sku}</p>
                 </div>
               )}
               {product.ean && (
-                <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
-                  <p className="text-xs font-medium text-cyan-300 md:text-slate-500">EAN / ISBN</p>
-                  <p className="font-semibold text-slate-100 md:text-slate-900">{product.ean}</p>
+                <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
+                  <p className="text-xs text-slate-500 font-medium">EAN / ISBN</p>
+                  <p className="font-semibold text-slate-900">{product.ean}</p>
                 </div>
               )}
               {product.weight && (
-                <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
-                  <p className="text-xs font-medium text-cyan-300 md:text-slate-500">Poids</p>
-                  <p className="font-semibold text-slate-100 md:text-slate-900">{product.weight}</p>
+                <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
+                  <p className="text-xs text-slate-500 font-medium">Poids</p>
+                  <p className="font-semibold text-slate-900">{product.weight}</p>
                 </div>
               )}
               {product.dimensions && (
-                <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
-                  <p className="text-xs font-medium text-cyan-300 md:text-slate-500">Dimensions</p>
-                  <p className="font-semibold text-slate-100 md:text-slate-900">{product.dimensions}</p>
+                <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
+                  <p className="text-xs text-slate-500 font-medium">Dimensions</p>
+                  <p className="font-semibold text-slate-900">{product.dimensions}</p>
                 </div>
               )}
               {product.warranty && (
-                <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
-                  <p className="text-xs font-medium text-cyan-300 md:text-slate-500">Garantie</p>
-                  <p className="font-semibold text-slate-100 md:text-slate-900">{product.warranty}</p>
+                <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
+                  <p className="text-xs text-slate-500 font-medium">Garantie</p>
+                  <p className="font-semibold text-slate-900">{product.warranty}</p>
                 </div>
               )}
               {product.material && (
-                <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
-                  <p className="text-xs font-medium text-cyan-300 md:text-slate-500">Matériau</p>
-                  <p className="font-semibold text-slate-100 md:text-slate-900">{product.material}</p>
+                <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
+                  <p className="text-xs text-slate-500 font-medium">Matériau</p>
+                  <p className="font-semibold text-slate-900">{product.material}</p>
                 </div>
               )}
               {product.color && (
-                <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
-                  <p className="text-xs font-medium text-cyan-300 md:text-slate-500">Couleur</p>
-                  <p className="font-semibold text-slate-100 md:text-slate-900">{product.color}</p>
+                <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
+                  <p className="text-xs text-slate-500 font-medium">Couleur</p>
+                  <p className="font-semibold text-slate-900">{product.color}</p>
                 </div>
               )}
               {product.category && (
-                <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
-                  <p className="text-xs font-medium text-cyan-300 md:text-slate-500">Catégorie</p>
-                  <p className="font-semibold text-slate-100 md:text-slate-900">{product.category}</p>
+                <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
+                  <p className="text-xs text-slate-500 font-medium">Catégorie</p>
+                  <p className="font-semibold text-slate-900">{product.category}</p>
                 </div>
               )}
               {product.subcategory && (
-                <div className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
-                  <p className="text-xs font-medium text-cyan-300 md:text-slate-500">Sous-catégorie</p>
-                  <p className="font-semibold text-slate-100 md:text-slate-900">{product.subcategory}</p>
+                <div className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
+                  <p className="text-xs text-slate-500 font-medium">Sous-catégorie</p>
+                  <p className="font-semibold text-slate-900">{product.subcategory}</p>
                 </div>
               )}
               {Object.entries(product.custom_attributes || {})
                 .filter(([, value]) => value != null && (typeof value !== 'string' || value.trim() !== '') && (!Array.isArray(value) || value.length > 0))
                 .map(([label, value]) => (
-                <div key={label} className="p-4 rounded-xl border border-cyan-900/70 bg-[#10243a] transition-colors md:p-3 md:rounded-lg md:border-slate-200 md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 md:hover:border-slate-300">
-                  <p className="text-xs font-medium text-cyan-300 md:text-slate-500 capitalize">{label.replace(/_/g, ' ')}</p>
-                  <p className="font-semibold text-slate-100 md:text-slate-900 truncate">{Array.isArray(value) ? value.join(', ') : String(value)}</p>
+                <div key={label} className="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors">
+                  <p className="text-xs text-slate-500 font-medium capitalize">{label.replace(/_/g, ' ')}</p>
+                  <p className="font-semibold text-slate-900 truncate">{Array.isArray(value) ? value.join(', ') : String(value)}</p>
                 </div>
               ))}
             </div>
@@ -1139,7 +1139,19 @@ const ProductPage = () => {
         </Tabs>
         </div>
 
-        {/* Seller Products - mobile placement before similar products */}
+        {/* Similar Products */}
+        {similarProducts.length > 0 && (
+          <section className="mb-16">
+            <h2 className="text-2xl font-bold mb-6" data-testid="similar-products-title">Produits similaires</h2>
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+              {similarProducts.map((p) => (
+                <ProductCard key={p.id} product={p} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Seller Products - mobile placement after similar products */}
         {sellerProducts.length > 0 && (
           <div className="md:hidden mb-10 px-4">
             <div className="flex items-center justify-between mb-3">
@@ -1177,18 +1189,6 @@ const ProductPage = () => {
               ))}
             </div>
           </div>
-        )}
-
-        {/* Similar Products */}
-        {similarProducts.length > 0 && (
-          <section className="mb-16">
-            <h2 className="text-2xl font-bold mb-6" data-testid="similar-products-title">Produits similaires</h2>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-              {similarProducts.map((p) => (
-                <ProductCard key={p.id} product={p} />
-              ))}
-            </div>
-          </section>
         )}
 
         {/* Also Bought */}
