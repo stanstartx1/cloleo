@@ -66,6 +66,8 @@ from core.auth import (
 )
 
 from core.database import db
+from core.wallet import wallet_webhook, reconcile_wallet_operations
+from routes.wallet import router as wallet_router
 
 from core.websocket import manager
 
@@ -432,6 +434,7 @@ set_manager(manager)
 
 # Existing routers
 
+api.include_router(wallet_router)
 api.include_router(auth_router)
 
 api.include_router(products_router)
@@ -1491,6 +1494,8 @@ async def saspay_webhook(request: Request):
         raise HTTPException(status_code=400, detail="Événement webhook incohérent")
     data = event_payload.get("data") or {}
     metadata = data.get("metadata") or {}
+    if await wallet_webhook(event_name, data):
+        return {"ok": True}
     session_id = metadata.get("cloleo_session_id")
     transaction_id = data.get("id")
 
@@ -8897,3 +8902,40 @@ async def startup_event():
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000, reload=True)
+
+
+# Resume wallet operations after a restart and reconcile missed payment notifications.
+_wallet_worker = None
+
+
+@app.on_event("startup")
+async def start_wallet_worker():
+    import asyncio
+
+    async def run():
+        indexed = False
+        while True:
+            try:
+                if not indexed:
+                    await db.wallet_operations.create_index([("user_id", 1), ("created_at", -1)])
+                    await db.wallet_operations.create_index([("recipient_id", 1), ("created_at", -1)])
+                    await db.wallet_operations.create_index([("type", 1), ("status", 1)])
+                    indexed = True
+                await reconcile_wallet_operations()
+            except Exception:
+                logger.exception("Wallet reconciliation unavailable")
+            await asyncio.sleep(60)
+
+    global _wallet_worker
+    _wallet_worker = asyncio.create_task(run())
+
+
+@app.on_event("shutdown")
+async def stop_wallet_worker():
+    import asyncio
+    if _wallet_worker:
+        _wallet_worker.cancel()
+        try:
+            await _wallet_worker
+        except asyncio.CancelledError:
+            pass
