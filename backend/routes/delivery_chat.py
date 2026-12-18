@@ -181,11 +181,17 @@ async def get_order_conversation(order_id: str, user: dict = Depends(get_current
             conv_clean["other_party_name"] = order.get("seller_name") or "Vendeur"
         else:
             conv_clean["other_party_name"] = order.get("customer_name") or (order.get("delivery_address") or {}).get("name") or "Client"
+        seller_id = participants.get("seller_id")
+        seller = await db.users.find_one({"id": seller_id}, {"_id": 0, "role": 1, "shop_slug": 1}) if seller_id else None
+        if seller:
+            conv_clean["seller_type"] = seller.get("role", "vendor")
+            conv_clean["seller_shop_slug"] = seller.get("shop_slug")
         items = order.get("items") or []
         if items and isinstance(items[0], dict):
             item = items[0]
             conv_clean.update({
-                "product_id": item.get("product_id"),
+                "product_id": item.get("dropshipped_product_id") or item.get("product_id"),
+                "product_type": "dropshipped" if item.get("dropshipped_product_id") else "enterprise" if seller and seller.get("role") == "enterprise" else "product",
                 "product_name": item.get("product_name") or item.get("name"),
                 "product_image": item.get("product_image") or item.get("image"),
                 "product_price_fcfa": item.get("price_fcfa") or item.get("price"),

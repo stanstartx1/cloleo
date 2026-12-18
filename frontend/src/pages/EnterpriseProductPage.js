@@ -222,7 +222,7 @@ const EnterpriseProductPage = () => {
       requestLogin();
       return;
     }
-    startConversation(product.seller_id, product.id, product.name);
+    startConversation(product.id, null, { productName: product.name });
   };
 
   const handleShare = async () => {

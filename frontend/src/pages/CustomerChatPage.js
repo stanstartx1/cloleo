@@ -18,7 +18,7 @@ import { API_BASE, API_URL } from '../config/api';
 import { createChatRealtime } from '../services/chatRealtime';
 import notificationService from '../services/notificationService';
 import { ConversationList, ConversationProduct, ConversationActivity, participantName } from '../components/ConversationList';
-import { useConversationActivity, useRemoteActivityExpiry } from '../hooks/useConversationActivity';
+import { useConversationActivity, useRemoteActivityExpiry, useActivityFallback } from '../hooks/useConversationActivity';
 const API = API_URL;
 
 // Custom Audio Player Component (WhatsApp-style)
@@ -108,6 +108,8 @@ const CustomerChatPage = () => {
   const { user, token, isAuthenticated, logout } = useAuth();
   
   const [conversations, setConversations] = useState([]);
+  const conversationsRef = useRef(conversations);
+  useEffect(() => { conversationsRef.current = conversations; }, [conversations]);
   const [selectedConversation, setSelectedConversation] = useState(null);
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
@@ -120,10 +122,11 @@ const CustomerChatPage = () => {
   const [recordingTime, setRecordingTime] = useState(0);
   const [typingUsers, setTypingUsers] = useState([]);
   const [recordingUsers, setRecordingUsers] = useState([]);
+  const [isRealtimeConnected, setIsRealtimeConnected] = useState(false);
   const { notifyTyping, stopTyping } = useConversationActivity(selectedConversation?.id, token, isRecording);
   useRemoteActivityExpiry(selectedConversation?.id, typingUsers, recordingUsers, setTypingUsers, setRecordingUsers);
+  useActivityFallback(selectedConversation?.id, token, isRealtimeConnected, setTypingUsers, setRecordingUsers);
   const [isTyping, setIsTyping] = useState(false);
-  const [isRealtimeConnected, setIsRealtimeConnected] = useState(false);
   
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -467,6 +470,7 @@ const CustomerChatPage = () => {
       conversationId: selectedConversation.id,
       token,
       onStatusChange: setIsRealtimeConnected,
+      onReconnect: () => loadMessages(selectedConversation.id),
       onEvent: (event) => {
         if (event.type === 'new_message' && event.message) {
           // If message is for current conversation, add it
@@ -505,7 +509,7 @@ const CustomerChatPage = () => {
                 onClick: () => {
                   if (event.conversation_id) {
                     // Find and select the conversation
-                    const conversation = conversations.find(c => c.id === event.conversation_id);
+                    const conversation = conversationsRef.current.find(c => c.id === event.conversation_id);
                     if (conversation) {
                       setSelectedConversation(conversation);
                     }
@@ -523,7 +527,7 @@ const CustomerChatPage = () => {
               requireInteraction: false,
               onClick: () => {
                 if (event.conversation_id) {
-                  const conversation = conversations.find(c => c.id === event.conversation_id);
+                  const conversation = conversationsRef.current.find(c => c.id === event.conversation_id);
                   if (conversation) {
                     setSelectedConversation(conversation);
                   }
@@ -560,7 +564,7 @@ const CustomerChatPage = () => {
         }
       },
     });
-  }, [selectedConversation?.id, selectedConversation?.other_party_name, selectedConversation?.seller_name, token, user?.id, fetchConversations, conversations]);
+  }, [selectedConversation?.id, selectedConversation?.other_party_name, selectedConversation?.seller_name, token, user?.id, fetchConversations, loadMessages]);
 
   // Poll for new messages (backup if WebSocket fails)
   useEffect(() => {
@@ -771,7 +775,7 @@ const CustomerChatPage = () => {
                     <button type="button" onClick={() => { stopTyping(); setSelectedConversation(null); }} className="rounded-full p-2 hover:bg-gray-100 md:hidden" aria-label="Retour aux conversations"><ArrowLeft className="h-5 w-5" /></button>
                     <span className="min-w-0 truncate font-semibold text-gray-900">{participantName(selectedConversation, user?.id)}</span>
                   </div>
-                  <ConversationProduct conversation={selectedConversation} />
+                  <ConversationProduct conversation={selectedConversation} userId={user?.id} />
               <ConversationActivity typingUsers={typingUsers} recordingUsers={recordingUsers} />
 
                   {/* Messages */}

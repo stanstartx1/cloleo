@@ -16,7 +16,7 @@ import ChatMessageDeleteButton from './ChatMessageDeleteButton';
 import { createChatRealtime, createGlobalRealtime } from '../services/chatRealtime';
 import { useAuth } from '../context/AuthContext';
 import { ConversationList, ConversationProduct, ConversationActivity, participantName } from './ConversationList';
-import { useConversationActivity, useRemoteActivityExpiry } from '../hooks/useConversationActivity';
+import { useConversationActivity, useRemoteActivityExpiry, useActivityFallback } from '../hooks/useConversationActivity';
 
 import { API_BASE, API_URL, WS_URL } from '../config/api';
 
@@ -104,6 +104,7 @@ const CustomAudioPlayer = ({ audioUrl, duration }) => {
 
 const MessagesSection = ({ token, userType = 'vendor' }) => {
   const { user } = useAuth();
+  const [isRealtimeConnected, setIsRealtimeConnected] = useState(false);
   const [conversations, setConversations] = useState([]);
   const [selectedConversation, setSelectedConversation] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -128,6 +129,7 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
   const [recordingUsers, setRecordingUsers] = useState([]);
   const { notifyTyping, stopTyping } = useConversationActivity(selectedConversation?.id, token, isRecording);
   useRemoteActivityExpiry(selectedConversation?.id, typingUsers, recordingUsers, setTypingUsers, setRecordingUsers);
+  useActivityFallback(selectedConversation?.id, token, isRealtimeConnected, setTypingUsers, setRecordingUsers);
   
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -205,6 +207,7 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
     
     // Global WebSocket for real-time conversation updates
     let wsCleanup;
+    let poll;
     if (token) {
       wsCleanup = createGlobalRealtime({
         token,
@@ -215,19 +218,21 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
           }
         },
         onStatusChange: (isConnected) => {
-          console.log('Global WebSocket status:', isConnected);
+          clearInterval(poll);
+          if (!isConnected) poll = setInterval(fetchConversations, 10000);
         }
       });
     }
     
     return () => {
       if (wsCleanup) wsCleanup();
+      clearInterval(poll);
     };
   }, [token, fetchConversations]);
 
   // Fetch messages for selected conversation
   const fetchMessages = useCallback(async (conversationId, forceReload = false) => {
-    setLoadingMessages(true);
+    if (forceReload) setLoadingMessages(true);
     try {
       const response = await axios.get(`${API}/conversations/${conversationId}`, {
         headers: { Authorization: `Bearer ${token}` }
@@ -259,8 +264,7 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
         c.id === conversationId ? { ...c, unread_count: 0, unread_seller: 0 } : c
       ));
     } catch (error) {
-      console.error('Error fetching messages:', error);
-      toast.error('Erreur lors du chargement des messages');
+      if (forceReload) toast.error('Erreur lors du chargement des messages');
     } finally {
       setLoadingMessages(false);
     }
@@ -329,31 +333,6 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
     }
   };
 
-  // Fallback polling for typing/recording status (WebSocket may fail)
-  useEffect(() => {
-    if (!selectedConversation || !token) return;
-
-    const pollInterval = setInterval(async () => {
-      try {
-        const [typingResponse, recordingResponse] = await Promise.all([
-          axios.get(`${API}/conversations/${selectedConversation.id}/typing-users`, {
-            headers: { Authorization: `Bearer ${token}` }
-          }),
-          axios.get(`${API}/conversations/${selectedConversation.id}/voice-recording-users`, {
-            headers: { Authorization: `Bearer ${token}` }
-          })
-        ]);
-        
-        setTypingUsers(typingResponse.data?.typing_users || []);
-        setRecordingUsers(recordingResponse.data?.recording_users || []);
-      } catch (error) {
-        console.error('Error polling status:', error);
-      }
-    }, 3000);
-    
-    return () => clearInterval(pollInterval);
-  }, [selectedConversation, token, API]);
-
   // WebSocket for real-time messages
   useEffect(() => {
     if (!selectedConversation || !token) return;
@@ -362,6 +341,7 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
     wsCleanup = createChatRealtime({
       conversationId: selectedConversation.id,
       token,
+      onReconnect: () => fetchMessages(selectedConversation.id),
       onEvent: (event) => {
         if (event.type === 'new_message' && event.message) {
           // Add message if it's for this conversation
@@ -423,14 +403,23 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
         }
       },
       onStatusChange: (isConnected) => {
-        console.log('Conversation WebSocket status:', isConnected);
+        setIsRealtimeConnected(isConnected);
       }
     });
 
     return () => {
       if (wsCleanup) wsCleanup();
     };
-  }, [selectedConversation, token, fetchConversations]);
+  }, [selectedConversation, token, fetchConversations, fetchMessages, user?.id]);
+
+  useEffect(() => {
+    if (!selectedConversation?.id || !token || isRealtimeConnected) return undefined;
+    const poll = setInterval(() => {
+      fetchMessages(selectedConversation.id);
+      fetchConversations();
+    }, 5000);
+    return () => clearInterval(poll);
+  }, [selectedConversation?.id, token, isRealtimeConnected, fetchMessages, fetchConversations]);
 
   // Send message
   const handleSend = async (e) => {
@@ -858,7 +847,7 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
                 <button type="button" onClick={() => { stopTyping(); setSelectedConversation(null); }} className="rounded-lg p-2 hover:bg-slate-100 md:hidden" aria-label="Retour aux conversations"><ChevronLeft className="h-5 w-5" /></button>
                 <div className="min-w-0"><p className="truncate font-semibold">{participantName(selectedConversation, user?.id)}</p><p className="text-xs text-slate-500">Conversation</p></div>
               </div>
-              <ConversationProduct conversation={selectedConversation} />
+              <ConversationProduct conversation={selectedConversation} userId={user?.id} />
               <ConversationActivity typingUsers={typingUsers} recordingUsers={recordingUsers} />
 
               {/* Messages */}

@@ -15,7 +15,7 @@ import { API_URL, WS_URL } from '../config/api';
 import { createChatRealtime, createGlobalRealtime } from '../services/chatRealtime';
 import notificationService from '../services/notificationService';
 import { ConversationList, ConversationProduct, ConversationActivity, participantName } from './ConversationList';
-import { useConversationActivity, useRemoteActivityExpiry } from '../hooks/useConversationActivity';
+import { useConversationActivity, useRemoteActivityExpiry, useActivityFallback } from '../hooks/useConversationActivity';
 const API = API_URL;
 const WS = WS_URL;
 
@@ -327,7 +327,11 @@ export const ChatProvider = ({ children }) => {
         onStatusChange: (connected) => {
           console.log('Global WebSocket connection:', connected ? 'connected' : 'disconnected');
           
-          // If WebSocket fails, fall back to polling
+          if (connected && pollingInterval) {
+            clearInterval(pollingInterval);
+            pollingInterval = null;
+          }
+          // Fall back to polling until the connection returns.
           if (!connected && !pollingInterval) {
             console.log('WebSocket failed, falling back to polling');
             pollingInterval = setInterval(() => {
@@ -426,20 +430,7 @@ const FloatingChat = () => {
   const activeOrderId = activeConversation?.order_id || (activeConversationId?.startsWith('order_chat_') ? activeConversationId.slice('order_chat_'.length) : null);
   const { notifyTyping, stopTyping } = useConversationActivity(activeConversationId, token, isRecording, activeOrderId);
   useRemoteActivityExpiry(activeConversationId, typingUsers, recordingUsers, setTypingUsers, setRecordingUsers);
-  const canOpenProduct =
-    activeConversation?.product_id &&
-    typeof activeConversation?.product_id === "string" &&
-    !activeConversation?.product_id.startsWith("admin-chat-");
-
-  const sellerShopPath = (() => {
-    if (!activeConversation?.seller_id) return null;
-    if (activeConversation?.seller_type === "dropshipper") {
-      const slug = activeConversation?.seller_shop_slug;
-      return slug ? `/boutique/${slug}` : null;
-    }
-    return `/vendeur-boutique/${activeConversation?.seller_id}`;
-  })();
-
+  useActivityFallback(activeConversationId, token, isRealtimeConnected, setTypingUsers, setRecordingUsers, activeOrderId);
   const loadMessages = useCallback(async (forceReload = false) => {
     if (!token || !activeConversationId) return;
     setLoadingMessages(true);
@@ -500,6 +491,7 @@ const FloatingChat = () => {
     return createChatRealtime({
       conversationId: activeOrderId, token, isOrderChat: true,
       onStatusChange: setIsRealtimeConnected,
+      onReconnect: () => loadMessages(false),
       onEvent: event => {
         if (event.type === 'new_message' && event.message) {
           setMessages(prev => prev.some(m => m.id === event.message.id) ? prev : [...prev.filter(m => !m.is_optimistic || m.sender_id !== event.message.sender_id), event.message]);
@@ -511,7 +503,7 @@ const FloatingChat = () => {
         if (event.type === 'voice_recording_status') setRecordingUsers(event.is_recording ? [participant] : []);
       }
     });
-  }, [isOpen, token, activeOrderId, user?.id]);
+  }, [isOpen, token, activeOrderId, user?.id, loadMessages]);
 
   // HTTP polling for messages (backup if WebSocket fails)
   useEffect(() => {
@@ -789,6 +781,7 @@ const FloatingChat = () => {
       conversationId: activeConversationId,
       token,
       onStatusChange: setIsRealtimeConnected,
+      onReconnect: () => loadMessages(false),
       onEvent: (event) => {
         // Handle new messages from any conversation
         if (event.type === 'new_message' && event.message) {
@@ -845,7 +838,7 @@ const FloatingChat = () => {
         }
       },
     });
-  }, [isOpen, activeConversationId, token, user?.id, activeConversation?.other_party_name, activeConversation?.seller_name, activeOrderId, refreshConversations]);
+  }, [isOpen, activeConversationId, token, user?.id, activeConversation?.other_party_name, activeConversation?.seller_name, activeOrderId, refreshConversations, loadMessages]);
 
   // Fallback for networks that block WebSocket connections.
   // Disabled for now due to Apache WebSocket configuration issues
@@ -946,7 +939,7 @@ const FloatingChat = () => {
             <button type="button" onClick={() => { stopTyping(); setActiveConversationId(null); }} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100" aria-label="Retour aux conversations">←</button>
             <span className="min-w-0 truncate font-semibold text-slate-900">{participantName(activeConversation, user?.id)}</span>
           </div>
-          <ConversationProduct conversation={activeConversation} />
+          <ConversationProduct conversation={activeConversation} userId={user?.id} />
               <ConversationActivity typingUsers={typingUsers} recordingUsers={recordingUsers} />
           <div className="flex-1 overflow-y-auto p-3 space-y-2 bg-white">
             {loadingMessages ? (

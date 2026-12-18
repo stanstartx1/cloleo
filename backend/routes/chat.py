@@ -44,6 +44,26 @@ def convert_objectid_to_str(data):
         return data
 
 
+async def _add_conversation_product_details(conversations):
+    """Include product and shop destinations for current and older conversations."""
+    pending = [c for c in conversations if not c.get("kind") == "forum_direct"]
+    seller_ids = list({c["seller_id"] for c in pending if c.get("seller_id")})
+    product_ids = list({c["product_id"] for c in pending if c.get("product_id") and not c.get("product_type")})
+    sellers = await db.users.find({"id": {"$in": seller_ids}}, {"_id": 0, "id": 1, "role": 1, "shop_slug": 1}).to_list(None) if seller_ids else []
+    dropshipped = await db.dropshipped_products.find({"id": {"$in": product_ids}}, {"_id": 0, "id": 1}).to_list(None) if product_ids else []
+    seller_map = {seller["id"]: seller for seller in sellers}
+    dropshipped_ids = {product["id"] for product in dropshipped}
+    for conversation in pending:
+        seller = seller_map.get(conversation.get("seller_id"), {})
+        if seller.get("role") == "enterprise":
+            conversation["seller_type"] = "enterprise"
+        if not conversation.get("seller_shop_slug"):
+            conversation["seller_shop_slug"] = seller.get("shop_slug")
+        if not conversation.get("product_type"):
+            conversation["product_type"] = "dropshipped" if conversation.get("product_id") in dropshipped_ids else "enterprise" if seller.get("role") == "enterprise" else "product"
+    return conversations
+
+
 def _message_not_deleted_filter():
     return {"$or": [{"deleted_at": None}, {"deleted_at": {"$exists": False}}]}
 
@@ -103,9 +123,11 @@ async def start_conversation(
     product_image = None
     product_price_fcfa = None
     product_promo_price_fcfa = None
+    product_type = "product"
     
     # Determine who to chat with based on product type
     if data.dropshipped_product_id:
+        product_type = "dropshipped"
         # Dropshipped product - chat with ORIGINAL VENDOR (not dropshipper)
         dp = await db.dropshipped_products.find_one({"id": data.dropshipped_product_id}, {"_id": 0})
         if not dp:
@@ -121,7 +143,7 @@ async def start_conversation(
             seller_type = "vendor"
         
         product_name = dp.get("original_name")
-        product_image = dp.get("original_images", [None])[0]
+        product_image = (dp.get("original_images") or [None])[0]
         product_price_fcfa = dp.get("original_price_fcfa")
         product_promo_price_fcfa = dp.get("original_promo_price_fcfa") or dp.get("selling_price_fcfa")
         product_id = data.dropshipped_product_id
@@ -141,13 +163,16 @@ async def start_conversation(
                 seller_type = "revendeur"
             elif seller.get("role") == "dropshipper":
                 seller_type = "dropshipper"
+            elif seller.get("role") == "enterprise":
+                seller_type = "enterprise"
+                product_type = "enterprise"
             else:
                 seller_type = "vendor"
         else:
             seller_type = "vendor"  # fallback
             
         product_name = product["name"]
-        product_image = product.get("images", [None])[0]
+        product_image = (product.get("images") or [None])[0]
         product_price_fcfa = product.get("price_fcfa")
         product_promo_price_fcfa = product.get("promo_price_fcfa")
         product_id = data.product_id
@@ -167,6 +192,8 @@ async def start_conversation(
             {
                 "$set": {
                     "product_id": product_id,
+                    "product_type": product_type,
+                    "seller_type": seller_type,
                     "product_name": product_name,
                     "product_image": product_image,
                     "product_price_fcfa": product_price_fcfa,
@@ -185,6 +212,7 @@ async def start_conversation(
     conversation = {
         "id": str(uuid.uuid4()),
         "product_id": product_id,
+        "product_type": product_type,
         "product_name": product_name,
         "product_image": product_image,
         "product_price_fcfa": product_price_fcfa,
@@ -289,7 +317,7 @@ async def get_my_conversations(user: dict = Depends(get_current_user)):
             if seller:
                 conv["seller_avatar"] = seller.get("profile_photo")
     
-    return {"conversations": conversations}
+    return {"conversations": await _add_conversation_product_details(conversations)}
 
 
 @router.get("/{conversation_id}")
@@ -322,6 +350,7 @@ async def get_conversation(conversation_id: str, user: dict = Depends(get_curren
             {"$set": {"is_read": True}}
         )
     
+    await _add_conversation_product_details([conversation])
     return {"conversation": conversation, "messages": messages}
 
 

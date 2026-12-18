@@ -1,107 +1,63 @@
 import { WS_URL } from '../config/api';
 
-/**
- * Lightweight, authenticated chat transport with exponential reconnection.
- * REST remains the source of truth; this transport only delivers live events.
- */
-export const createChatRealtime = ({ conversationId, token, onEvent, onStatusChange, isOrderChat = false }) => {
+// Reconnect after interruptions, including when a phone returns from sleep.
+function connectRealtime(url, { onEvent, onStatusChange, onReconnect }) {
   let socket;
-  let reconnectTimer;
+  let timer;
   let closed = false;
   let attempts = 0;
-
+  let opened = false;
   const connect = () => {
-    if (closed || !conversationId || !token) return;
-    
-    // Use order chat endpoint for order-based conversations
-    const wsEndpoint = isOrderChat 
-      ? `${WS_URL}/api/ws/order-chat/${conversationId}?token=${encodeURIComponent(token)}`
-      : `${WS_URL}/api/ws/chat/${conversationId}?token=${encodeURIComponent(token)}`;
-    
-    socket = new WebSocket(wsEndpoint);
-
-    socket.onopen = () => {
-      attempts = 0;
-      onStatusChange?.(true);
-    };
-    socket.onmessage = (event) => {
-      try {
-        onEvent?.(JSON.parse(event.data));
-      } catch (_) {
-        // Ignore malformed live events: the REST fallback will recover state.
-      }
-    };
-    socket.onclose = () => {
-      onStatusChange?.(false);
-      if (closed) return;
-      const delay = Math.min(1000 * (2 ** attempts), 15000);
-      attempts += 1;
-      reconnectTimer = window.setTimeout(connect, delay);
-    };
-    socket.onerror = () => socket.close();
-  };
-
-  connect();
-  return () => {
-    closed = true;
-    window.clearTimeout(reconnectTimer);
-    socket?.close();
-  };
-};
-
-/**
- * Global WebSocket connection for all user events (messages, notifications, etc.)
- * This stays connected even when chat is not open, ensuring users receive messages.
- */
-export const createGlobalRealtime = ({ token, onEvent, onStatusChange }) => {
-  let socket;
-  let reconnectTimer;
-  let closed = false;
-  let attempts = 0;
-  const maxAttempts = 3; // Stop trying after 3 failed attempts
-
-  const connect = () => {
-    if (closed || !token) return;
-    
-    // Stop trying if we've exceeded max attempts
-    if (attempts >= maxAttempts) {
-      console.log('Global WebSocket: Max attempts reached, stopping reconnection');
-      onStatusChange?.(false);
+    if (closed) return;
+    try {
+      socket = new WebSocket(url);
+    } catch (_) {
+      retry();
       return;
     }
-    
-    socket = new WebSocket(`${WS_URL}/api/ws/user?token=${encodeURIComponent(token)}`);
-
-    socket.onopen = () => {
+    const current = socket;
+    current.onopen = () => {
+      if (closed || current !== socket) return;
+      const recovering = opened || attempts > 0;
+      opened = true;
       attempts = 0;
       onStatusChange?.(true);
+      if (recovering) onReconnect?.();
     };
-    socket.onmessage = (event) => {
-      try {
-        onEvent?.(JSON.parse(event.data));
-      } catch (_) {
-        // Ignore malformed events
-      }
+    current.onmessage = event => {
+      if (closed || current !== socket) return;
+      let data;
+      try { data = JSON.parse(event.data); } catch (_) { return; }
+      onEvent?.(data);
     };
-    socket.onclose = () => {
+    current.onclose = () => {
+      if (closed || current !== socket) return;
       onStatusChange?.(false);
-      if (closed) return;
-      attempts += 1;
-      if (attempts < maxAttempts) {
-        const delay = Math.min(1000 * (2 ** attempts), 15000);
-        reconnectTimer = window.setTimeout(connect, delay);
-      }
+      retry();
     };
-    socket.onerror = () => {
-      console.error('Global WebSocket error');
-      socket.close();
-    };
+    current.onerror = () => current.close();
   };
-
+  const retry = () => {
+    if (closed) return;
+    const delay = Math.min(1000 * (2 ** Math.min(attempts++, 4)), 15000);
+    timer = window.setTimeout(connect, delay);
+  };
+  onStatusChange?.(false);
   connect();
   return () => {
     closed = true;
-    window.clearTimeout(reconnectTimer);
+    window.clearTimeout(timer);
     socket?.close();
   };
+}
+
+export const createChatRealtime = ({ conversationId, token, onEvent, onStatusChange, onReconnect, isOrderChat = false }) => {
+  if (!conversationId || !token) return () => {};
+  const room = isOrderChat ? 'order-chat' : 'chat';
+  return connectRealtime(`${WS_URL}/api/ws/${room}/${encodeURIComponent(conversationId)}?token=${encodeURIComponent(token)}`, { onEvent, onStatusChange, onReconnect });
+};
+
+export const createGlobalRealtime = ({ token, onEvent, onStatusChange }) => {
+  if (!token) return () => {};
+  return connectRealtime(`${WS_URL}/api/ws/user?token=${encodeURIComponent(token)}`, { onEvent, onStatusChange });
 };

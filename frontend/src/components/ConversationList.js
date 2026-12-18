@@ -82,15 +82,39 @@ export function ConversationList({ conversations = [], userId, activeId, onSelec
   );
 }
 
-export function ConversationProduct({ conversation }) {
-  if ((!conversation?.product_id && !conversation?.product_name) || String(conversation?.product_id).startsWith('admin-chat-')) return null;
-  const content = <><span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-200 text-slate-500">
-    {conversation.product_image ? <MediaImg src={conversation.product_image} alt="" className="h-full w-full object-cover" /> : <Package className="h-5 w-5" />}
-  </span><span className="min-w-0"><span className="block text-xs font-medium text-slate-500">Produit concerné</span><span className="block truncate text-sm font-semibold text-slate-900">{conversation.product_name || 'Voir le produit'}</span>{priceLabel(conversation) && <span className="block text-xs font-bold text-orange-600">{priceLabel(conversation)}</span>}</span></>;
-  const className = 'mx-3 my-2 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2';
-  return conversation.product_id
-    ? <Link to={`/produit/${conversation.product_id}`} className={`${className} hover:bg-slate-100`}>{content}</Link>
-    : <div className={className}>{content}</div>;
+export function ConversationProduct({ conversation, userId }) {
+  if (!conversation || conversation.kind === 'forum_direct' ||
+    String(conversation.product_id || '').startsWith('admin-chat-') ||
+    String(conversation.product_id || '').startsWith('forum-direct:') ||
+    (!conversation.product_id && !conversation.product_name)) return null;
+  const id = conversation.product_id;
+  const productPath = !id ? null : conversation.product_type === 'dropshipped'
+    ? `/revendeur-produit/${encodeURIComponent(id)}` : conversation.product_type === 'enterprise' || conversation.seller_type === 'enterprise'
+      ? `/entreprise/produit/${encodeURIComponent(id)}` : `/produit/${encodeURIComponent(id)}`;
+  const sellerId = conversation.seller_id;
+  const shopPath = !sellerId ? null : conversation.seller_type === 'enterprise'
+    ? `/enterprise/shop/${encodeURIComponent(sellerId)}`
+    : ['revendeur', 'dropshipper'].includes(conversation.seller_type) && conversation.seller_shop_slug
+      ? `/boutique/${encodeURIComponent(conversation.seller_shop_slug)}` : `/vendeur-boutique/${encodeURIComponent(sellerId)}`;
+  const buyer = Boolean(userId && conversation.customer_id === userId);
+  return <div className="mx-3 my-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+    <div className="flex items-center gap-3">
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-200 text-slate-500">
+        {conversation.product_image ? <MediaImg src={conversation.product_image} alt="" className="h-full w-full object-cover" /> : <Package className="h-5 w-5" />}
+      </span>
+      <span className="min-w-0">
+        <span className="block text-xs font-medium text-slate-500">Produit concerné</span>
+        {productPath ? <Link to={productPath} className="block truncate text-sm font-semibold text-slate-900 hover:underline">{conversation.product_name || 'Voir le produit'}</Link>
+          : <span className="block truncate text-sm font-semibold text-slate-900">{conversation.product_name}</span>}
+        {priceLabel(conversation) && <span className="block text-xs font-bold text-orange-600">{priceLabel(conversation)}</span>}
+      </span>
+    </div>
+    {buyer && (productPath || shopPath) && <div className="mt-2 flex flex-wrap gap-2">
+      {productPath && <Link to={productPath} state={{ resumeIntent: conversation.product_type === 'dropshipped' ? 'order' : 'buyNow' }}
+        className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600">Acheter</Link>}
+      {shopPath && <Link to={shopPath} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">Voir la boutique</Link>}
+    </div>}
+  </div>;
 }
 
 export function ConversationActivity({ typingUsers = [], recordingUsers = [] }) {

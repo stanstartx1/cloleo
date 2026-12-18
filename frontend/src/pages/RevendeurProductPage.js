@@ -148,7 +148,7 @@ const RevendeurProductPage = () => {
       requestLogin();
       return;
     }
-    startConversation(product.revendeur_id, product.id, product.original_name);
+    startConversation(null, product.id, { productName: product.original_name });
   };
 
   const handleOrder = () => {

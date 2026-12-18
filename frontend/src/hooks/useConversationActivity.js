@@ -55,3 +55,31 @@ export function useRemoteActivityExpiry(conversationId, typingUsers, recordingUs
     return () => clearTimeout(timer);
   }, [recordingUsers, setRecordingUsers]);
 }
+
+// Keep activity visible while the live connection is reconnecting.
+export function useActivityFallback(conversationId, token, connected, setTypingUsers, setRecordingUsers, orderId = null) {
+  useEffect(() => {
+    if (!conversationId || !token || connected || orderId) return undefined;
+    let cancelled = false;
+    let pending = false;
+    const poll = async () => {
+      if (pending) return;
+      pending = true;
+      try {
+        const options = { headers: { Authorization: `Bearer ${token}` } };
+        const results = await Promise.allSettled([
+          axios.get(`${API_URL}/conversations/${conversationId}/typing-users`, options),
+          axios.get(`${API_URL}/conversations/${conversationId}/voice-recording-users`, options)
+        ]);
+        if (cancelled) return;
+        if (results[0].status === 'fulfilled') setTypingUsers(results[0].value.data?.typing_users || []);
+        if (results[1].status === 'fulfilled') setRecordingUsers(results[1].value.data?.recording_users || []);
+      } finally {
+        pending = false;
+      }
+    };
+    poll();
+    const timer = setInterval(poll, 3000);
+    return () => { cancelled = true; clearInterval(timer); };
+  }, [conversationId, token, connected, setTypingUsers, setRecordingUsers, orderId]);
+}
