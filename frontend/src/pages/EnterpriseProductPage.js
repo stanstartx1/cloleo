@@ -387,8 +387,8 @@ const EnterpriseProductPage = () => {
               </div>
               {product.wholesale_enabled && (
                 <div className="text-sm text-slate-600">
-                  <span className="font-medium">Prix de gros:</span> {formatPrice(product.wholesale_price_fcfa)} 
-                  (min. {product.wholesale_min_quantity} unités)
+                  <span className="font-medium">Prix d'en gros</span> {formatPrice(product.wholesale_price_fcfa)}
+                  {' '}à partir de {product.wholesale_min_quantity} pièces
                 </div>
               )}
               <div className="flex items-center gap-4 mt-3 text-sm text-slate-600">

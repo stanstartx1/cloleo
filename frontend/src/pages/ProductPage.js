@@ -584,8 +584,8 @@ const ProductPage = () => {
               {product.wholesale_enabled && (
                 <p className="mt-2 text-sm font-medium text-amber-700">
                   {wholesaleApplies
-                    ? `Prix de gros appliqué : ${formatPrice(effectiveUnitPrice)} / unité`
-                    : `Prix de gros : ${formatPrice(product.wholesale_unit_price_fcfa)} / unité dès ${product.wholesale_min_quantity} unités`}
+                    ? `Prix d'en gros ${formatPrice(effectiveUnitPrice)} à partir de ${product.wholesale_min_quantity} pièces`
+                    : `Prix d'en gros ${formatPrice(product.wholesale_unit_price_fcfa)} à partir de ${product.wholesale_min_quantity} pièces`}
                 </p>
               )}
             </div>
