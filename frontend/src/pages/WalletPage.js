@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Copy, RefreshCw, Send, Wallet } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useWallet } from '../context/WalletContext';
+import { useSearchParams } from 'react-router-dom';
 import { API_URL } from '../config/api';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -16,9 +18,11 @@ const labels = {
 
 export default function WalletPage() {
   const { token } = useAuth();
-  const [account, setAccount] = useState(null);
+  const { account, status: walletStatus, refreshWallet, syncWallet } = useWallet();
+  const [searchParams] = useSearchParams();
+  const historyRef = useRef(null);
   const [operations, setOperations] = useState([]);
-  const [tab, setTab] = useState('deposit');
+  const [tab, setTab] = useState(() => searchParams.get('tab') === 'transfer' ? 'transfer' : 'deposit');
   const [amount, setAmount] = useState('');
   const [recipient, setRecipient] = useState('');
   const [preview, setPreview] = useState(null);
@@ -41,12 +45,20 @@ export default function WalletPage() {
   const refresh = useCallback(async () => {
     if (!token) return;
     try {
-      const [balance, history] = await Promise.all([api(''), api('/operations')]);
-      setAccount(balance);
+      const [, history] = await Promise.all([refreshWallet(), api('/operations')]);
       setOperations(history);
-      setError('');
     } catch (e) { setError(e.message); }
-  }, [api, token]);
+  }, [api, token, refreshWallet]);
+
+  useEffect(() => {
+    const requested = searchParams.get('tab');
+    if (requested === 'transfer' || requested === 'deposit') {
+      setTab(requested);
+      setPreview(null);
+      setAmount('');
+    }
+    if (requested === 'history') historyRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [searchParams]);
 
   useEffect(() => {
     refresh();
@@ -65,6 +77,7 @@ export default function WalletPage() {
         if (cancelled) return;
         await refresh();
         if (result.status === 'completed' || ['failed', 'cancelled', 'expired'].includes(result.status)) {
+          if (result.status === 'completed') syncWallet();
           toast(result.status === 'completed' ? 'Dépôt confirmé' : 'Dépôt non abouti');
           returnSession.current = null;
           window.history.replaceState({}, '', window.location.pathname);
@@ -76,7 +89,7 @@ export default function WalletPage() {
     };
     check();
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [api, refresh, token]);
+  }, [api, refresh, syncWallet, token]);
 
   const validAmount = () => {
     const value = Number(amount);
@@ -122,6 +135,7 @@ export default function WalletPage() {
       const payload = { amount_fcfa: value, recipient_wallet_id: preview.wallet_id };
       const result = await api('/transfers', { ...payload, request_id: requestId(payload) });
       toast(result.status === 'completed' ? 'Transfert effectué' : 'Transfert en cours');
+      syncWallet();
       request.current = null; setPreview(null); setAmount(''); setRecipient('');
       await refresh();
     } catch (err) { setError(err.message); }
@@ -134,6 +148,7 @@ export default function WalletPage() {
     setBusy(true); setError('');
     try {
       const result = await api(`/deposits/${encodeURIComponent(id)}`);
+      if (result.status === 'completed') await syncWallet();
       await refresh();
       if (result.status === 'pending' && result.checkout_url) {
         if (window.confirm('Ce dépôt est en attente. Reprendre le paiement sur SasPay ?')) {
@@ -155,7 +170,7 @@ export default function WalletPage() {
       <h1 className="mb-5 text-2xl font-bold text-slate-900 md:text-3xl">Mon wallet</h1>
       <section className="rounded-2xl bg-gradient-to-br from-slate-900 to-slate-700 p-5 text-white shadow-md md:p-7">
         <div className="flex items-center gap-2 text-sm text-slate-200"><Wallet size={19} /> Solde disponible</div>
-        <p className="my-3 text-3xl font-bold md:text-4xl">{account ? money(account.balance_fcfa) : '…'}</p>
+        <p className="my-3 text-3xl font-bold md:text-4xl">{account ? money(account.balance_fcfa) : walletStatus === 'error' ? 'Solde indisponible' : '…'}</p>
         {account && <div className="flex items-center gap-2 text-xs text-slate-200">
           <span className="min-w-0 break-all">ID wallet · {account.wallet_id}</span>
           <button type="button" aria-label="Copier l’identifiant" onClick={copy} className="shrink-0 rounded p-2"><Copy size={16} /></button>
@@ -199,7 +214,7 @@ export default function WalletPage() {
           </form>
         )}
       </section>
-      <section className="mt-6 rounded-2xl border bg-white p-4 md:p-6">
+      <section ref={historyRef} className="mt-6 scroll-mt-24 rounded-2xl border bg-white p-4 md:p-6">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">Historique</h2>
           <button type="button" onClick={refresh} aria-label="Actualiser" className="rounded p-2 text-slate-600"><RefreshCw size={18} /></button>

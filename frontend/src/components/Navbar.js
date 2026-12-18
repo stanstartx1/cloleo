@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import { useWallet } from '../context/WalletContext';
 import { useChat } from './FloatingChat';
 import { Button } from './ui/button';
 import { toAbsoluteMediaUrl } from '../utils/media';
@@ -291,7 +292,7 @@ const Navbar = () => {
   const [megaMenuOpen, setMegaMenuOpen] = useState(false);
   const [logoUrl, setLogoUrl] = useState('');
   const [logoLoading, setLogoLoading] = useState(true);
-  const [walletBalance, setWalletBalance] = useState(0);
+  const { account: walletAccount, status: walletStatus } = useWallet();
   const [showBalance, setShowBalance] = useState(true);
   
   const searchContainerRef = useRef(null);
@@ -331,33 +332,6 @@ const Navbar = () => {
     };
     fetchLogo();
   }, []);
-
-  useEffect(() => {
-    // Fetch wallet balance when user is authenticated
-    const fetchWalletBalance = async () => {
-      if (!isAuthenticated) return;
-      
-      try {
-        // This will be replaced with actual API call when backend is ready
-        // const response = await axios.get(`${API}/wallet/balance`, {
-        //   headers: { Authorization: `Bearer ${token}` }
-        // });
-        // setWalletBalance(response.data.available_balance || 0);
-        
-        // Use mock service for now
-        const { walletMockService } = await import('../services/walletMockService');
-        const response = await walletMockService.getBalance();
-        if (response.success) {
-          setWalletBalance(response.data.available_balance || 0);
-        }
-      } catch (error) {
-        console.error('Error fetching wallet balance:', error);
-        setWalletBalance(0);
-      }
-    };
-
-    fetchWalletBalance();
-  }, [isAuthenticated]);
 
   const handleSearch = (filters = null) => {
     if (filters && filters.q) {
@@ -543,7 +517,7 @@ const Navbar = () => {
                     <div className="hidden md:flex items-center gap-2 bg-gradient-to-r from-green-50 to-emerald-50 px-3 py-1.5 rounded-full border border-green-200 cursor-pointer hover:border-green-300 transition-colors">
                       <Wallet className="w-4 h-4 text-green-600" />
                       <span className="text-sm font-semibold text-green-700">
-                        {showBalance ? new Intl.NumberFormat('fr-FR').format(walletBalance) + ' FCFA' : '••••'}
+                        {!showBalance ? '••••' : walletAccount ? new Intl.NumberFormat('fr-FR').format(walletAccount.balance_fcfa) + ' FCFA' : walletStatus === 'error' ? 'Indisponible' : '…'}
                       </span>
                       <Button
                         variant="ghost"
@@ -837,7 +811,7 @@ const Navbar = () => {
                     <>
                       <Link to="/" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}><Home className="w-4 h-4" /> Accueil</Link>
                       <Link to="/commandes" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}><Truck className="w-4 h-4" /> Suivi des commandes</Link>
-                      <Link to="/wallet" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}><Wallet className="w-4 h-4" /> {t('nav.wallet')}</Link>
+                      <Link to="/wallet" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}><Wallet className="w-4 h-4" /> {t('nav.wallet')} <span className="ml-auto text-green-700">{!showBalance ? '••••' : walletAccount ? new Intl.NumberFormat('fr-FR').format(walletAccount.balance_fcfa) + ' FCFA' : walletStatus === 'error' ? 'Indisponible' : '…'}</span></Link>
                       <Link to="/mes-messages" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}><MessageCircle className="w-4 h-4" /> Messagerie</Link>
                       <Link to="/parametres" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}><Settings className="w-4 h-4" /> {t('nav.settings')}</Link>
                     </>

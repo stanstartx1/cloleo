@@ -1,3 +1,4 @@
+import { WalletProvider } from "./context/WalletContext";
 ﻿import { API_URL, API_BASE, WS_URL } from './config/api';
 import React, { useEffect, Suspense } from "react";
 import "@/App.css";
@@ -439,6 +440,7 @@ const AppRoutes = () => {
 function App() {
   return (
     <AuthProvider>
+      <WalletProvider>
       <LanguageProvider>
         <CartProvider>
           <FavoritesProvider>
@@ -462,6 +464,7 @@ function App() {
           </FavoritesProvider>
         </CartProvider>
       </LanguageProvider>
+      </WalletProvider>
     </AuthProvider>
   );
 }
