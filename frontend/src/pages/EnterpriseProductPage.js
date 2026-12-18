@@ -8,6 +8,7 @@ import { useCart } from '../context/CartContext';
 import { useFavorites } from '../context/FavoritesContext';
 import { useAuth } from '../context/AuthContext';
 import { useChat } from '../components/FloatingChat';
+import ProductBadges from '../components/ProductBadges';
 import ProductCard from '../components/ProductCard';
 import ReviewSection from '../components/ReviewSection';
 import QuickCheckoutModal from '../components/QuickCheckoutModal';
@@ -305,11 +306,7 @@ const EnterpriseProductPage = () => {
                   <Package className="w-24 h-24 text-slate-400" />
                 </div>
               )}
-              {hasPromo && (
-                <div className="absolute top-4 left-4 bg-red-500 text-white px-3 py-1 rounded-full text-sm font-bold">
-                  -{Math.round((1 - product.promo_price_fcfa / product.price_fcfa) * 100)}%
-                </div>
-              )}
+
             </div>
             {images.length > 1 && (
               <div className="grid grid-cols-4 gap-2">
@@ -327,6 +324,7 @@ const EnterpriseProductPage = () => {
                 ))}
               </div>
             )}
+            <ProductBadges product={product} className="mt-3" />
           </div>
 
           {/* Product Info */}

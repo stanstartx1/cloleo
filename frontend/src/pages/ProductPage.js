@@ -8,6 +8,7 @@ import { useCart } from '../context/CartContext';
 import { useFavorites } from '../context/FavoritesContext';
 import { useAuth } from '../context/AuthContext';
 import { useChat } from '../components/FloatingChat';
+import ProductBadges from '../components/ProductBadges';
 import ProductCard from '../components/ProductCard';
 import ReviewSection from '../components/ReviewSection';
 import QuickCheckoutModal from '../components/QuickCheckoutModal';
@@ -435,6 +436,8 @@ const ProductPage = () => {
               ))}
             </div>
 
+            <ProductBadges product={product} className="mt-2 mb-3 px-4 sm:px-0" />
+
             {/* Seller Products - tablet and desktop placement */}
             {sellerProducts.length > 0 && (
               <div className="hidden md:block mt-6 px-4 sm:px-0">
@@ -478,24 +481,6 @@ const ProductPage = () => {
 
           {/* Info */}
           <div className="order-3 px-4 pt-4 md:order-2 lg:px-0 lg:pt-0">
-            {/* Badges */}
-            <div className="flex items-center gap-2 mb-4">
-              {product.wholesale_enabled && (
-                <span className="rounded-full bg-amber-500 px-2 py-1 text-xs font-bold text-white">En gros dès {product.wholesale_min_quantity}</span>
-              )}
-              {hasPromo && (
-                <span className="promo-badge">
-                  -{Math.round((1 - product.promo_price_fcfa / product.price_fcfa) * 100)}% PROMO
-                </span>
-              )}
-              {product.condition === 'neuf' && (
-                <span className="new-badge">Neuf</span>
-              )}
-              {product.condition === 'quasi-neuf' && (
-                <span className="bg-blue-500 text-white text-xs font-bold px-2 py-1 rounded-full">Quasi-neuf</span>
-              )}
-            </div>
-
             {/* Title */}
             <h1 className="hidden md:mb-4 md:block md:text-2xl md:font-bold lg:text-3xl" data-testid="product-title">{product.name}</h1>
 

@@ -7,7 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { useChat } from '../components/FloatingChat';
 import { Button } from '../components/ui/button';
 import { Card, CardContent } from '../components/ui/card';
-import { Badge } from '../components/ui/badge';
+import ProductBadges from '../components/ProductBadges';
 import { toast } from 'sonner';
 import { copyToClipboard, shareOrCopy } from '../utils/share';
 import { toAbsoluteMediaUrl } from '../utils/media';
@@ -312,13 +312,11 @@ const RevendeurProductPage = () => {
                 ))}
               </div>
             )}
+            <ProductBadges product={product} partner className="mt-3" />
           </div>
 
           {/* Product Info */}
           <div>
-            <Badge className="mb-3 bg-purple-100 text-purple-700">
-              Boutique partenaire
-            </Badge>
             <h1 className="text-3xl font-bold text-gray-900 mb-2">{displayName}</h1>
             
             {displayDescription && (
