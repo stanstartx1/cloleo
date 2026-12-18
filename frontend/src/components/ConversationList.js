@@ -82,7 +82,7 @@ export function ConversationList({ conversations = [], userId, activeId, onSelec
   );
 }
 
-export function ConversationProduct({ conversation, userId }) {
+export function ConversationProduct({ conversation, userId, onNavigate }) {
   if (!conversation || conversation.kind === 'forum_direct' ||
     String(conversation.product_id || '').startsWith('admin-chat-') ||
     String(conversation.product_id || '').startsWith('forum-direct:') ||
@@ -104,15 +104,15 @@ export function ConversationProduct({ conversation, userId }) {
       </span>
       <span className="min-w-0">
         <span className="block text-xs font-medium text-slate-500">Produit concerné</span>
-        {productPath ? <Link to={productPath} className="block truncate text-sm font-semibold text-slate-900 hover:underline">{conversation.product_name || 'Voir le produit'}</Link>
+        {productPath ? <Link to={productPath} onClick={onNavigate} className="block truncate text-sm font-semibold text-slate-900 hover:underline">{conversation.product_name || 'Voir le produit'}</Link>
           : <span className="block truncate text-sm font-semibold text-slate-900">{conversation.product_name}</span>}
         {priceLabel(conversation) && <span className="block text-xs font-bold text-orange-600">{priceLabel(conversation)}</span>}
       </span>
     </div>
     {buyer && (productPath || shopPath) && <div className="mt-2 flex flex-wrap gap-2">
-      {productPath && <Link to={productPath} state={{ resumeIntent: conversation.product_type === 'dropshipped' ? 'order' : 'buyNow' }}
+      {productPath && <Link to={productPath} onClick={onNavigate} state={{ resumeIntent: conversation.product_type === 'dropshipped' ? 'order' : 'buyNow' }}
         className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600">Acheter</Link>}
-      {shopPath && <Link to={shopPath} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">Voir la boutique</Link>}
+      {shopPath && <Link to={shopPath} onClick={onNavigate} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">Voir la boutique</Link>}
     </div>}
   </div>;
 }

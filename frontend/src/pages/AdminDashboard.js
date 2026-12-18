@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useChat } from '../components/FloatingChat';
+import { createGlobalRealtime } from '../services/chatRealtime';
 import { ConversationList } from '../components/ConversationList';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -104,9 +105,20 @@ const AdminDashboard = () => {
   }, [isAdmin, navigate]);
 
   useEffect(() => {
-    if (!isAdmin || !token) return;
+    if (!isAdmin || !token) return undefined;
     fetchAdminConversations();
     fetchSupportRequests();
+    let poll;
+    const stop = createGlobalRealtime({
+      token,
+      onEvent: event => { if (event.type === 'new_message') fetchAdminConversations(); },
+      onReconnect: fetchAdminConversations,
+      onStatusChange: connected => {
+        clearInterval(poll);
+        if (!connected) poll = setInterval(fetchAdminConversations, 10000);
+      }
+    });
+    return () => { stop(); clearInterval(poll); };
   }, [isAdmin, token]);
 
   const fetchAllData = async () => {
@@ -669,7 +681,7 @@ const AdminDashboard = () => {
       case 'products':
         return <ProductsSection products={products} pendingProducts={pendingProducts} filter={productFilter} setFilter={setProductFilter} onApprove={handleApproveProduct} onReject={handleRejectProduct} onToggleFeatured={handleToggleProductFeatured} onDelete={handleDeleteProduct} autoApprove={autoApprove.products} onToggleAutoApprove={() => handleToggleAutoApprove('products')} />;
       case 'messages':
-        return <AdminMessagesSection conversations={adminConversations} onRefresh={fetchAdminConversations} onOpenConversation={handleOpenConversation} />;
+        return <AdminMessagesSection userId={user?.id} conversations={adminConversations} onRefresh={fetchAdminConversations} onOpenConversation={handleOpenConversation} />;
       case 'support':
         return <SupportSection supportRequests={supportRequests} onRefresh={fetchSupportRequests} />;
       case 'categories':
@@ -2432,10 +2444,10 @@ const CategoriesSection = ({
   );
 };
 
-const AdminMessagesSection = ({ conversations, onRefresh, onOpenConversation }) => (
+const AdminMessagesSection = ({ conversations, userId, onRefresh, onOpenConversation }) => (
   <div className="h-[min(70vh,640px)] overflow-hidden rounded-2xl">
-    <ConversationList conversations={conversations.map(c => ({ ...c, unread_count: c.unread_customer || 0 }))}
-      onSelect={c => onOpenConversation(c)}
+    <ConversationList conversations={conversations.filter(c => c.kind !== 'support' || c.seller_id === userId).map(c => ({ ...c, other_party_name: c.seller_id === userId ? c.customer_name : c.seller_name, unread_count: (c.seller_id === userId ? c.unread_seller : c.unread_customer) || 0 }))}
+      userId={userId} onSelect={c => onOpenConversation(c)}
       headerAction={<Button variant="outline" size="sm" onClick={onRefresh}><RefreshCw className="mr-2 h-4 w-4" /> Actualiser</Button>} />
   </div>
 );

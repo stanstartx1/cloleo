@@ -1,12 +1,14 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Grid3X3, ShoppingCart, User, LayoutDashboard, Heart } from 'lucide-react';
+import { Home, Grid3X3, ShoppingCart, User, LayoutDashboard, MessageCircle } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import { useChat } from './FloatingChat';
 
 const MobileBottomNav = () => {
   const location = useLocation();
   const { cart } = useCart();
+  const { unreadCount } = useChat();
   const { isAuthenticated, isAdmin, isVendor, isDropshipper, isDriver } = useAuth();
 
   // Ne pas afficher sur la page de connexion
@@ -30,7 +32,7 @@ const MobileBottomNav = () => {
       ? { to: dashboardPath, label: 'Dashboard', icon: LayoutDashboard }
       : { to: '/categories', label: 'Catégories', icon: Grid3X3 },
     { to: '/panier', label: 'Panier', icon: ShoppingCart, badge: cart?.item_count || 0 },
-    { to: '/favoris', label: 'Favoris', icon: Heart },
+    { to: '/mes-messages', label: 'Messagerie', icon: MessageCircle, badge: unreadCount },
     { to: isAuthenticated ? '/parametres' : '/connexion', label: 'Profil', icon: User },
   ];
 

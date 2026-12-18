@@ -238,6 +238,40 @@ async def start_conversation(
     return conversation
 
 
+@router.post("/support")
+async def open_support_conversation(user: dict = Depends(get_current_user)):
+    """Open the user's conversation with the designated support administrator."""
+    existing = await db.conversations.find_one(
+        {"kind": "support", "customer_id": user["id"]}, {"_id": 0}
+    )
+    if existing:
+        return existing
+    admin = await db.users.find_one(
+        {"role": "admin", "id": {"$ne": user["id"]}},
+        {"_id": 0, "id": 1, "name": 1},
+        sort=[("id", 1)],
+    )
+    if not admin:
+        admin = await db.users.find_one(
+            {"role": "super_admin", "id": {"$ne": user["id"]}},
+            {"_id": 0, "id": 1, "name": 1}, sort=[("id", 1)],
+        )
+    if not admin:
+        raise HTTPException(status_code=503, detail="Le support est momentanément indisponible")
+    now = datetime.now(timezone.utc).isoformat()
+    conversation = {
+        "id": str(uuid.uuid4()), "kind": "support",
+        "customer_id": user["id"], "customer_name": user.get("name") or "Utilisateur",
+        "customer_email": user.get("email"), "seller_id": admin["id"],
+        "seller_name": "Support Cloléo", "seller_type": "admin",
+        "product_id": None, "product_name": None, "last_message": None, "last_message_at": None,
+        "unread_customer": 0, "unread_seller": 0, "created_at": now, "updated_at": now,
+    }
+    await db.conversations.insert_one(conversation)
+    conversation.pop("_id", None)
+    return conversation
+
+
 @router.post("/shop/{seller_id}")
 async def start_shop_conversation(seller_id: str, user: dict = Depends(get_current_user)):
     """Open a conversation with a shop, including when it has no products."""

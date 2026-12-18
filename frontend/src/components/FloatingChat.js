@@ -2,8 +2,7 @@ import { isOwnMessage } from '../utils/messageOwnership';
 ﻿import MediaImg from '../components/MediaImg';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
-import { useLocation } from "react-router-dom";
-import { MessageCircle, Send, X, Mic, Paperclip, Image as ImageIcon, FileText, Upload, Radio, Play, Pause } from "lucide-react";
+import { Headphones, MessageCircle, Send, X, Mic, Paperclip, Image as ImageIcon, FileText, Upload, Radio, Play, Pause } from "lucide-react";
 import ChatMessageDeleteButton from "./ChatMessageDeleteButton";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -102,6 +101,7 @@ const CustomAudioPlayer = ({ audioUrl, duration }) => {
 
 export const ChatProvider = ({ children }) => {
   const { token, user } = useAuth();
+  const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const [conversations, setConversations] = useState([]);
   const [activeConversationId, setActiveConversationId] = useState(null);
@@ -168,6 +168,23 @@ export const ChatProvider = ({ children }) => {
 
   const openChat = useCallback(() => { setActiveConversationId(null); setIsOpen(true); }, []);
   const closeChat = useCallback(() => setIsOpen(false), []);
+
+  const openSupport = useCallback(async () => {
+    if (!token) { navigate('/support'); return; }
+    if (user?.role === 'admin' || user?.role === 'super_admin') {
+      setIsOpen(false);
+      navigate('/mes-messages');
+      return;
+    }
+    try {
+      const { data } = await axios.post(`${API}/conversations/support`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      openConversation(data.id, { ...data, other_party_name: 'Support Cloléo' });
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Impossible d’ouvrir le support');
+    }
+  }, [token, user?.role, navigate, openConversation]);
 
   const fetchConversations = useCallback(async () => {
     if (!token || authError) return;
@@ -366,13 +383,14 @@ export const ChatProvider = ({ children }) => {
       openConversation,
       openOrderConversation,
       openChat,
+      openSupport,
       closeChat,
       refreshConversations: fetchConversations,
       fetchOrderConversation,
       setConversations,
       setActiveConversationId,
     }),
-    [isOpen, conversations, activeConversationId, unreadCount, orderConversationId, startConversation, openConversation, openOrderConversation, openChat, closeChat, fetchConversations, fetchOrderConversation]
+    [isOpen, conversations, activeConversationId, unreadCount, orderConversationId, startConversation, openConversation, openOrderConversation, openChat, openSupport, closeChat, fetchConversations, fetchOrderConversation]
   );
 
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
@@ -391,6 +409,7 @@ export const useChat = () => {
       openConversation: () => {},
       openOrderConversation: async () => null,
       openChat: () => {},
+      openSupport: () => {},
       closeChat: () => {},
       refreshConversations: async () => {},
       fetchOrderConversation: async () => null,
@@ -402,10 +421,8 @@ export const useChat = () => {
 };
 
 const FloatingChat = () => {
-  const navigate = useNavigate();
-  const location = useLocation();
   const { user, token, isAuthenticated } = useAuth();
-  const { isOpen, closeChat, conversations, activeConversationId, openConversation, openChat, refreshConversations, setActiveConversationId, unreadCount, orderConversationId } = useChat();
+  const { isOpen, closeChat, conversations, activeConversationId, openConversation, openSupport, refreshConversations, setActiveConversationId, unreadCount, orderConversationId } = useChat();
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState("");
   const [loadingMessages, setLoadingMessages] = useState(false);
@@ -867,53 +884,12 @@ const FloatingChat = () => {
   //   return () => clearInterval(pollInterval);
   // }, [isOpen, activeConversationId, token, isRealtimeConnected]);
 
-  // Hide floating chat button on chat pages
-  const isChatPage = location.pathname === '/messages' || location.pathname.startsWith('/message');
-
-  if (isChatPage) {
-    return null; // Don't render floating chat button on chat pages
-  }
-
   if (!isOpen) {
-    if (!isAuthenticated) {
-      return (
-        <button
-          onClick={() => toast.error("Connectez-vous pour ouvrir le chat")}
-          className="fixed bottom-[5.9rem] md:bottom-4 right-3 md:right-4 z-[90] group"
-          aria-label="Ouvrir la messagerie"
-        >
-          <span className="absolute -inset-1 rounded-full bg-gradient-to-r from-fuchsia-600 via-orange-500 to-amber-500 blur opacity-70 group-hover:opacity-100 animate-pulse" />
-          <span className="relative w-16 h-16 rounded-full bg-gradient-to-r from-fuchsia-600 via-orange-500 to-amber-500 shadow-2xl flex items-center justify-center overflow-visible">
-            <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/35 to-transparent group-hover:translate-x-full transition-transform duration-1000" />
-            <MessageCircle className="w-7 h-7 text-white relative z-10" />
-            <span className="absolute top-0 right-0 translate-x-1 -translate-y-1 px-1.5 py-0.5 rounded-full text-[10px] leading-none font-bold bg-slate-700 text-white border border-white shadow">
-              Chat
-            </span>
-          </span>
-        </button>
-      );
-    }
     return (
-      <button
-        onClick={openChat}
-        className="fixed bottom-[5.9rem] md:bottom-4 right-3 md:right-4 z-[90] group"
-        aria-label="Ouvrir la messagerie"
-      >
-        <span className="absolute -inset-1 rounded-full bg-gradient-to-r from-fuchsia-600 via-orange-500 to-amber-500 blur opacity-70 group-hover:opacity-100 animate-pulse" />
-        <span className="relative w-16 h-16 rounded-full bg-gradient-to-r from-fuchsia-600 via-orange-500 to-amber-500 shadow-2xl flex items-center justify-center overflow-visible">
-          <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/35 to-transparent group-hover:translate-x-full transition-transform duration-1000" />
-          <MessageCircle className="w-7 h-7 text-white relative z-10" />
-          {unreadCount > 0 && (
-            <span className="absolute top-0 right-0 translate-x-1 -translate-y-1 px-1.5 py-0.5 rounded-full text-[10px] leading-none font-bold bg-red-500 text-white border border-white shadow">
-              {unreadCount > 9 ? '9+' : unreadCount}
-            </span>
-          )}
-          {unreadCount === 0 && (
-            <span className="absolute top-0 right-0 translate-x-1 -translate-y-1 px-1.5 py-0.5 rounded-full text-[10px] leading-none font-bold bg-emerald-500 text-white border border-white shadow">
-              En ligne
-            </span>
-          )}
-        </span>
+      <button type="button" onClick={openSupport}
+        className="fixed bottom-[5.9rem] right-3 z-[90] flex h-14 w-14 items-center justify-center rounded-full bg-orange-600 text-white shadow-lg hover:bg-orange-700 md:bottom-4 md:right-4"
+        aria-label="Contacter le support Cloléo" title="Support Cloléo">
+        <Headphones className="h-7 w-7" />
       </button>
     );
   }
@@ -940,7 +916,7 @@ const FloatingChat = () => {
             <button type="button" onClick={() => { stopTyping(); setActiveConversationId(null); }} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100" aria-label="Retour aux conversations">←</button>
             <span className="min-w-0 truncate font-semibold text-slate-900">{participantName(activeConversation, user?.id)}</span>
           </div>
-          <ConversationProduct conversation={activeConversation} userId={user?.id} />
+          <ConversationProduct conversation={activeConversation} userId={user?.id} onNavigate={closeChat} />
               <ConversationActivity typingUsers={typingUsers} recordingUsers={recordingUsers} />
           <div className="flex-1 overflow-y-auto p-3 space-y-2 bg-white">
             {loadingMessages ? (

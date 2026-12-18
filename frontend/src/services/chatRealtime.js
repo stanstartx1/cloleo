@@ -57,7 +57,7 @@ export const createChatRealtime = ({ conversationId, token, onEvent, onStatusCha
   return connectRealtime(`${WS_URL}/api/ws/${room}/${encodeURIComponent(conversationId)}?token=${encodeURIComponent(token)}`, { onEvent, onStatusChange, onReconnect });
 };
 
-export const createGlobalRealtime = ({ token, onEvent, onStatusChange }) => {
+export const createGlobalRealtime = ({ token, onEvent, onStatusChange, onReconnect }) => {
   if (!token) return () => {};
-  return connectRealtime(`${WS_URL}/api/ws/user?token=${encodeURIComponent(token)}`, { onEvent, onStatusChange });
+  return connectRealtime(`${WS_URL}/api/ws/user?token=${encodeURIComponent(token)}`, { onEvent, onStatusChange, onReconnect });
 };

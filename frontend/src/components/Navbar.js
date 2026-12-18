@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import { useChat } from './FloatingChat';
 import { Button } from './ui/button';
 import { toAbsoluteMediaUrl } from '../utils/media';
 import { Input } from './ui/input';
@@ -280,6 +281,7 @@ const SearchMegaMenu = ({ isOpen, onClose, onSearch, searchQuery, setSearchQuery
 
 const Navbar = () => {
   const navigate = useNavigate();
+  const { openSupport } = useChat();
   const { cart } = useCart();
   const { user, isAuthenticated, isVendor, isAdmin, isDriver, isDropshipper: isRevendeur, isEnterprise, isCustomer, logout } = useAuth();
   const { t, categoryName } = useLanguage();
@@ -596,10 +598,8 @@ const Navbar = () => {
               </Button>
 
               {/* Support */}
-              <Button variant="ghost" size="icon" asChild className="hidden sm:flex rounded-full w-9 h-9 md:w-10 md:h-10 hover:bg-purple-50">
-                <Link to="/support" data-testid="support-btn">
-                  <Headphones className="w-5 h-5 text-slate-700 hover:text-purple-500 transition-colors" />
-                </Link>
+              <Button variant="ghost" size="icon" onClick={openSupport} aria-label="Contacter le support" className="hidden sm:flex rounded-full w-9 h-9 md:w-10 md:h-10 hover:bg-purple-50">
+                <Headphones className="w-5 h-5 text-slate-700 hover:text-purple-500 transition-colors" />
               </Button>
 
               {/* Bouton Connexion (non connecté, desktop) */}
@@ -691,8 +691,8 @@ const Navbar = () => {
                         <DropdownMenuItem asChild><Link to="/commandes" className="font-semibold"><Truck className="w-4 h-4 mr-2" /> Suivi des commandes</Link></DropdownMenuItem>
                         <DropdownMenuItem asChild><Link to="/favoris" className="font-semibold"><Heart className="w-4 h-4 mr-2" /> {t('nav.favorites')}</Link></DropdownMenuItem>
                         <DropdownMenuItem asChild><Link to="/wallet" className="font-semibold"><Wallet className="w-4 h-4 mr-2" /> {t('nav.wallet')}</Link></DropdownMenuItem>
-                        <DropdownMenuItem asChild><Link to="/mes-messages" className="font-semibold"><MessageCircle className="w-4 h-4 mr-2" /> {t('nav.messages')}</Link></DropdownMenuItem>
-                        <DropdownMenuItem asChild><Link to="/support" className="font-semibold"><Headphones className="w-4 h-4 mr-2" /> Support</Link></DropdownMenuItem>
+                        <DropdownMenuItem asChild><Link to="/mes-messages" className="font-semibold"><MessageCircle className="w-4 h-4 mr-2" /> Messagerie</Link></DropdownMenuItem>
+                        <DropdownMenuItem onSelect={openSupport} className="font-semibold"><Headphones className="w-4 h-4 mr-2" /> Support</DropdownMenuItem>
                         <DropdownMenuItem asChild><Link to="/parametres" className="font-semibold"><Settings className="w-4 h-4 mr-2" /> {t('nav.settings')}</Link></DropdownMenuItem>
                       </>
                     ) : (
@@ -712,13 +712,13 @@ const Navbar = () => {
                         <Link to="/abonnements" className="font-semibold"><Bell className="w-4 h-4 mr-2" /> {t('nav.subscriptions')}</Link>
                       </DropdownMenuItem>
                     )}
-                    {!isCustomer && <DropdownMenuItem asChild><Link to="/mes-messages" className="font-semibold"><MessageCircle className="w-4 h-4 mr-2" /> {t('nav.messages')}</Link></DropdownMenuItem>}
+                    {!isCustomer && <DropdownMenuItem asChild><Link to="/mes-messages" className="font-semibold"><MessageCircle className="w-4 h-4 mr-2" /> Messagerie</Link></DropdownMenuItem>}
                     {(isVendor || isEnterprise) && (
                       <DropdownMenuItem asChild>
                         <Link to="/forum" className="font-semibold"><MessageSquare className="w-4 h-4 mr-2" /> {t('nav.forum')}</Link>
                       </DropdownMenuItem>
                     )}
-                    {!isCustomer && <DropdownMenuItem asChild><Link to="/support" className="font-semibold"><Headphones className="w-4 h-4 mr-2" /> Support</Link></DropdownMenuItem>}
+                    {!isCustomer && <DropdownMenuItem onSelect={openSupport} className="font-semibold"><Headphones className="w-4 h-4 mr-2" /> Support</DropdownMenuItem>}
                     {!isCustomer && <DropdownMenuItem asChild><Link to="/parametres" className="font-semibold"><Settings className="w-4 h-4 mr-2" /> {t('nav.settings')}</Link></DropdownMenuItem>}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={handleLogout} className="text-red-600 font-bold">
@@ -838,7 +838,7 @@ const Navbar = () => {
                       <Link to="/" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}><Home className="w-4 h-4" /> Accueil</Link>
                       <Link to="/commandes" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}><Truck className="w-4 h-4" /> Suivi des commandes</Link>
                       <Link to="/wallet" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}><Wallet className="w-4 h-4" /> {t('nav.wallet')}</Link>
-                      <Link to="/mes-messages" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}><MessageCircle className="w-4 h-4" /> {t('nav.messages')}</Link>
+                      <Link to="/mes-messages" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}><MessageCircle className="w-4 h-4" /> Messagerie</Link>
                       <Link to="/parametres" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}><Settings className="w-4 h-4" /> {t('nav.settings')}</Link>
                     </>
                   )}
@@ -852,9 +852,9 @@ const Navbar = () => {
                       <Bell className="w-4 h-4" /> {t('nav.subscriptions')}
                     </Link>
                   )}
-                  <Link to="/support" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-purple-500 rounded-lg hover:bg-purple-50 transition-colors" onClick={() => setMobileMenuOpen(false)}>
+                  <button type="button" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-purple-500 rounded-lg hover:bg-purple-50 transition-colors" onClick={() => { setMobileMenuOpen(false); openSupport(); }}>
                     <Headphones className="w-4 h-4" /> Support
-                  </Link>
+                  </button>
                 </>
               )}
               <Link to="/panier" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}>
