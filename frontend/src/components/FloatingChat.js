@@ -14,6 +14,8 @@ const ChatContext = createContext(null);
 import { API_URL, WS_URL } from '../config/api';
 import { createChatRealtime, createGlobalRealtime } from '../services/chatRealtime';
 import notificationService from '../services/notificationService';
+import { ConversationList, ConversationProduct, ConversationActivity, participantName } from './ConversationList';
+import { useConversationActivity, useRemoteActivityExpiry } from '../hooks/useConversationActivity';
 const API = API_URL;
 const WS = WS_URL;
 
@@ -132,8 +134,9 @@ export const ChatProvider = ({ children }) => {
     };
   }, [token]);
 
-  const openConversation = useCallback((conversationId) => {
+  const openConversation = useCallback((conversationId, conversation = null) => {
     if (!conversationId) return;
+    if (conversation) setConversations(prev => [conversation, ...prev.filter(c => c.id !== conversationId)]);
     setIsOpen(true);
     setActiveConversationId(conversationId);
   }, []);
@@ -147,9 +150,10 @@ export const ChatProvider = ({ children }) => {
         headers: { Authorization: `Bearer ${token}` }
       });
       
-      const conversation = response.data;
+      const conversation = response.data?.conversation || response.data;
       if (conversation && conversation.id) {
         setOrderConversationId(conversation.id);
+        setConversations(prev => [conversation, ...prev.filter(c => c.id !== conversation.id)]);
         setIsOpen(true);
         setActiveConversationId(conversation.id);
         console.log('✅ [FLOATING CHAT] Delivery conversation opened:', conversation.id);
@@ -161,7 +165,7 @@ export const ChatProvider = ({ children }) => {
     return null;
   }, [token]);
 
-  const openChat = useCallback(() => setIsOpen(true), []);
+  const openChat = useCallback(() => { setActiveConversationId(null); setIsOpen(true); }, []);
   const closeChat = useCallback(() => setIsOpen(false), []);
 
   const fetchConversations = useCallback(async () => {
@@ -171,17 +175,14 @@ export const ChatProvider = ({ children }) => {
         headers: { Authorization: `Bearer ${token}` }
       });
       const list = Array.isArray(response.data) ? response.data : (response.data?.conversations || []);
-      setConversations(list);
+      setConversations(prev => [...list, ...prev.filter(c => c.order_id && !list.some(item => item.id === c.id))]);
       
       // Calculate total unread count
       const totalUnread = list.reduce((sum, conv) => {
-        return sum + (conv.unread_customer || 0) + (conv.unread_seller || 0);
+        return sum + (Number(conv.unread_count) || 0);
       }, 0);
       setUnreadCount(totalUnread);
       
-      if (!activeConversationId && list.length > 0) {
-        setActiveConversationId(list[0].id);
-      }
     } catch (error) {
       console.error("Error loading conversations:", error);
       // Stop retrying on 401 errors - token expired
@@ -195,7 +196,7 @@ export const ChatProvider = ({ children }) => {
         console.error("Non-401 error loading conversations:", error);
       }
     }
-  }, [token, activeConversationId, authError]);
+  }, [token, authError]);
 
   // Fetch delivery conversation for specific order
   const fetchOrderConversation = useCallback(async (orderId) => {
@@ -206,7 +207,7 @@ export const ChatProvider = ({ children }) => {
         headers: { Authorization: `Bearer ${token}` }
       });
       
-      const conversation = response.data;
+      const conversation = response.data?.conversation || response.data;
       if (conversation && conversation.id) {
         setOrderConversationId(conversation.id);
         // Add to conversations list if not already there
@@ -422,6 +423,9 @@ const FloatingChat = () => {
   const discardRecordingRef = useRef(false);
 
   const activeConversation = conversations.find((c) => c.id === activeConversationId) || null;
+  const activeOrderId = activeConversation?.order_id || (activeConversationId?.startsWith('order_chat_') ? activeConversationId.slice('order_chat_'.length) : null);
+  const { notifyTyping, stopTyping } = useConversationActivity(activeConversationId, token, isRecording, activeOrderId);
+  useRemoteActivityExpiry(activeConversationId, typingUsers, recordingUsers, setTypingUsers, setRecordingUsers);
   const canOpenProduct =
     activeConversation?.product_id &&
     typeof activeConversation?.product_id === "string" &&
@@ -441,12 +445,12 @@ const FloatingChat = () => {
     setLoadingMessages(true);
     try {
       // Check if this is a delivery conversation (order_chat format)
-      const isDeliveryConversation = activeConversationId.startsWith('order_chat_') || orderConversationId === activeConversationId;
+      const isDeliveryConversation = Boolean(activeOrderId);
       
       let response;
       if (isDeliveryConversation) {
         // For delivery conversations, use the delivery chat endpoint
-        const orderId = activeConversationId.replace('order_chat_', '');
+        const orderId = activeOrderId;
         response = await axios.get(`${API}/chat/conversation/${orderId}`, {
           headers: { Authorization: `Bearer ${token}` }
         });
@@ -483,85 +487,31 @@ const FloatingChat = () => {
     } finally {
       setLoadingMessages(false);
     }
-  }, [token, activeConversationId, orderConversationId]);
+  }, [token, activeConversationId, activeOrderId]);
 
   useEffect(() => {
     if (!isOpen || !activeConversationId) return;
     loadMessages(true); // Force reload on open
   }, [isOpen, activeConversationId]);
 
-  // WebSocket connection for delivery conversations
+  // Order conversations use the order room and its activity events.
   useEffect(() => {
-    if (!token || !user?.id || !activeConversationId) return;
-    
-    // Check if this is a delivery conversation
-    const isDeliveryConversation = activeConversationId.startsWith('order_chat_') || orderConversationId === activeConversationId;
-    
-    if (!isDeliveryConversation) return; // Only connect WebSocket for delivery conversations
-    
-    const orderId = activeConversationId.replace('order_chat_', '');
-    const wsUrl = `${WS}/api/ws/order-chat/${orderId}`;
-    const ws = new WebSocket(wsUrl);
-    
-    ws.onopen = () => {
-      console.log('📱 [DELIVERY CHAT] WebSocket connected for order:', orderId);
-    };
-    
-    ws.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        console.log('📱 [DELIVERY CHAT] WebSocket message:', data);
-        
-        if (data.type === 'new_message' && data.message) {
-          setMessages(prev => {
-            // If message already exists, don't add duplicate
-            if (prev.some(message => message.id === data.message.id)) {
-              return prev;
-            }
-            // If this is our own message, replace optimistic message
-            if (data.message.sender_id === user?.id) {
-              const optimisticIndex = prev.findIndex(m => m.is_optimistic && m.sender_id === user?.id);
-              if (optimisticIndex >= 0) {
-                const newMessages = [...prev];
-                newMessages[optimisticIndex] = data.message;
-                return newMessages;
-              }
-            }
-            return [...prev, data.message];
-          });
-          
-          // Scroll to bottom when new message arrives
-          setTimeout(() => {
-            listEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-          }, 100);
+    if (!isOpen || !token || !activeOrderId) return undefined;
+    return createChatRealtime({
+      conversationId: activeOrderId, token, isOrderChat: true,
+      onStatusChange: setIsRealtimeConnected,
+      onEvent: event => {
+        if (event.type === 'new_message' && event.message) {
+          setMessages(prev => prev.some(m => m.id === event.message.id) ? prev : [...prev.filter(m => !m.is_optimistic || m.sender_id !== event.message.sender_id), event.message]);
+          return;
         }
-        
-        if (data.type === 'typing') {
-          setTypingUsers(prev => {
-            if (data.is_typing) {
-              return [...prev.filter(u => u.id !== data.user_id), { id: data.user_id, name: data.user_name }];
-            } else {
-              return prev.filter(u => u.id !== data.user_id);
-            }
-          });
-        }
-      } catch (error) {
-        console.error('Error parsing WebSocket message:', error);
+        if (event.user_id === user?.id) return;
+        const participant = { id: event.user_id, name: event.user_name || 'Votre interlocuteur' };
+        if (event.type === 'typing_status') setTypingUsers(event.is_typing ? [participant] : []);
+        if (event.type === 'voice_recording_status') setRecordingUsers(event.is_recording ? [participant] : []);
       }
-    };
-    
-    ws.onerror = (error) => {
-      console.error('📱 [DELIVERY CHAT] WebSocket error:', error);
-    };
-    
-    ws.onclose = () => {
-      console.log('📱 [DELIVERY CHAT] WebSocket disconnected');
-    };
-    
-    return () => {
-      ws.close();
-    };
-  }, [token, user?.id, activeConversationId, orderConversationId, WS]);
+    });
+  }, [isOpen, token, activeOrderId, user?.id]);
 
   // HTTP polling for messages (backup if WebSocket fails)
   useEffect(() => {
@@ -622,7 +572,7 @@ const FloatingChat = () => {
 
     try {
       const response = await axios.post(
-        `${API}/conversations/${activeConversationId}/upload-image`,
+        activeOrderId ? `${API}/chat/conversation/${activeOrderId}/upload?message_type=image` : `${API}/conversations/${activeConversationId}/upload-image`,
         formData,
         { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'multipart/form-data' } }
       );
@@ -674,7 +624,7 @@ const FloatingChat = () => {
 
     try {
       const response = await axios.post(
-        `${API}/conversations/${activeConversationId}/upload-audio`,
+        activeOrderId ? `${API}/chat/conversation/${activeOrderId}/upload?message_type=audio` : `${API}/conversations/${activeConversationId}/upload-audio`,
         formData,
         { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'multipart/form-data' } }
       );
@@ -718,7 +668,7 @@ const FloatingChat = () => {
         
         try {
           const response = await axios.post(
-            `${API}/conversations/${activeConversationId}/upload-audio`,
+            activeOrderId ? `${API}/chat/conversation/${activeOrderId}/upload?message_type=audio` : `${API}/conversations/${activeConversationId}/upload-audio`,
             formData,
             { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'multipart/form-data' } }
           );
@@ -791,7 +741,7 @@ const FloatingChat = () => {
     setNewMessage("");
     
     // Stop typing indicator
-    await setTypingStatus(false);
+    stopTyping();
     
     // Optimistic update
     const optimisticMessage = {
@@ -807,30 +757,18 @@ const FloatingChat = () => {
     
     try {
       // Check if this is a delivery conversation
-      const isDeliveryConversation = activeConversationId.startsWith('order_chat_') || orderConversationId === activeConversationId;
+      const isDeliveryConversation = Boolean(activeOrderId);
       
-      if (isDeliveryConversation) {
-        // For delivery conversations, use the delivery chat endpoint
-        const orderId = activeConversationId.replace('order_chat_', '');
-        await axios.post(
-          `${API}/chat/send`,
-          { 
-            order_id: orderId,
-            content: content,
-            message_type: 'text'
-          },
-          { headers: { Authorization: `Bearer ${token}` } }
-        );
-      } else {
-        // For product conversations, use the regular endpoint
-        await axios.post(
-          `${API}/conversations/${activeConversationId}/messages`,
-          { content },
-          { headers: { Authorization: `Bearer ${token}` } }
-        );
+      const response = isDeliveryConversation
+        ? await axios.post(`${API}/chat/send`, { order_id: activeOrderId, content, message_type: 'text' }, { headers: { Authorization: `Bearer ${token}` } })
+        : await axios.post(`${API}/conversations/${activeConversationId}/messages`, { content }, { headers: { Authorization: `Bearer ${token}` } });
+      const saved = response.data?.message || response.data;
+      if (saved?.id) {
+        setMessages(prev => {
+          const withoutPending = prev.filter(m => m.id !== optimisticMessage.id);
+          return withoutPending.some(m => m.id === saved.id) ? withoutPending : [...withoutPending, saved];
+        });
       }
-      
-      // Message will be updated via WebSocket
       refreshConversations();
     } catch (error) {
       setMessages(prev => prev.filter(m => m.id !== optimisticMessage.id));
@@ -839,81 +777,14 @@ const FloatingChat = () => {
     }
   };
   
-  // Typing indicator functionality
-  const setTypingStatus = async (isTyping) => {
-    if (!activeConversationId || !token) return;
-    try {
-      await axios.post(
-        `${API}/conversations/${activeConversationId}/typing`,
-        { is_typing: isTyping },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-    } catch (error) {
-      console.error('Error setting typing status:', error);
-    }
-  };
-  
   const handleTyping = (e) => {
-    const value = e.target.value;
-    setNewMessage(value);
-    
-    if (value.trim() && !isTyping) {
-      setIsTyping(true);
-      setTypingStatus(true);
-      
-      // Clear previous timeout
-      if (typingTimeoutRef.current) {
-        clearTimeout(typingTimeoutRef.current);
-      }
-      
-      // Stop typing after 3 seconds of inactivity
-      typingTimeoutRef.current = setTimeout(() => {
-        setIsTyping(false);
-        setTypingStatus(false);
-      }, 3000);
-    } else if (!value.trim() && isTyping) {
-      setIsTyping(false);
-      setTypingStatus(false);
-    }
+    setNewMessage(e.target.value);
+    notifyTyping(e.target.value);
   };
-  
-  // Voice recording indicator functionality
-  const setVoiceRecordingStatus = async (isRecording) => {
-    if (!activeConversationId || !token) return;
-    try {
-      await axios.post(
-        `${API}/conversations/${activeConversationId}/voice-recording`,
-        { is_recording: isRecording },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-    } catch (error) {
-      console.error('Error setting voice recording status:', error);
-    }
-  };
-  
-  // Override recording functions to send status
-  const startRecordingWithStatus = async () => {
-    try {
-      await startRecording();
-      await setVoiceRecordingStatus(true);
-    } catch (_) {
-      await setVoiceRecordingStatus(false);
-    }
-  };
-  
-  const stopRecordingWithStatus = () => {
-    setVoiceRecordingStatus(false);
-    stopRecording();
-  };
-  
-  const cancelRecordingWithStatus = () => {
-    setVoiceRecordingStatus(false);
-    cancelRecording();
-  };
-  
+
   // Authenticated WebSocket provides immediate message, typing and recording events.
   useEffect(() => {
-    if (!isOpen || !activeConversationId || !token) return undefined;
+    if (!isOpen || !activeConversationId || !token || activeOrderId) return undefined;
     return createChatRealtime({
       conversationId: activeConversationId,
       token,
@@ -974,7 +845,7 @@ const FloatingChat = () => {
         }
       },
     });
-  }, [isOpen, activeConversationId, token, user?.id, activeConversation?.other_party_name, activeConversation?.seller_name, refreshConversations]);
+  }, [isOpen, activeConversationId, token, user?.id, activeConversation?.other_party_name, activeConversation?.seller_name, activeOrderId, refreshConversations]);
 
   // Fallback for networks that block WebSocket connections.
   // Disabled for now due to Apache WebSocket configuration issues
@@ -1054,8 +925,8 @@ const FloatingChat = () => {
   }
 
   return (
-    <div className="fixed bottom-[5.9rem] md:bottom-4 right-2 md:right-4 z-[90] w-[96vw] md:w-[95vw] max-w-[420px] h-[68vh] md:h-[75vh] max-h-[620px] bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden">
-      <div className="h-14 bg-gradient-to-r from-fuchsia-600 via-orange-500 to-amber-500 text-white flex items-center justify-between px-4">
+    <div className="fixed inset-x-0 top-0 bottom-[4.5rem] z-[90] flex flex-col overflow-hidden bg-white shadow-2xl md:inset-auto md:bottom-4 md:right-4 md:h-[75vh] md:max-h-[620px] md:w-[420px] md:rounded-2xl md:border md:border-slate-200">
+      {activeConversationId && <div className="h-12 shrink-0 bg-[#111c2d] text-white flex items-center justify-between px-4">
         <div className="flex items-center gap-2 font-semibold">
           <MessageCircle className="w-4 h-4" />
           Messagerie
@@ -1063,139 +934,20 @@ const FloatingChat = () => {
         <Button variant="ghost" size="icon" className="text-white hover:bg-white/20" onClick={closeChat}>
           <X className="w-4 h-4" />
         </Button>
-      </div>
+      </div>}
 
-      <div className="h-[calc(100%-56px)] flex">
-        <div className="w-48 sm:w-56 border-r border-slate-200 overflow-y-auto bg-slate-50">
-          {conversations.length === 0 ? (
-            <div className="p-3 text-xs text-slate-500">Aucune conversation</div>
-          ) : (
-            conversations.map((conv) => (
-              <div
-                key={conv.id}
-                className={`relative w-full text-left p-4 border-b border-slate-200 hover:bg-slate-100 ${conv.id === activeConversationId ? "bg-white" : ""}`}
-              >
-                <button
-                  onClick={() => {
-                    openConversation(conv.id);
-                    loadMessages(true); // Force reload on conversation change
-                  }}
-                  className="w-full text-left pr-8"
-                >
-                  <div className="flex items-center gap-4">
-                    {conv?.seller_avatar ? (
-                      <MediaImg 
-                        src={conv.seller_avatar} 
-                        alt={conv.seller_name}
-                        className="w-14 h-14 rounded-full object-cover border-2 border-slate-200"
-                      />
-                    ) : (
-                      <div className="w-14 h-14 rounded-full bg-gradient-to-br from-fuchsia-500 to-orange-500 flex items-center justify-center text-white font-bold text-lg">
-                        {conv?.seller_name?.[0] || "C"}
-                      </div>
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold truncate">{conv?.seller_name || "Contact"}</p>
-                      <p className="text-xs text-slate-500 truncate">{conv?.product_name || "Discussion"}</p>
-                    </div>
-                  </div>
-                </button>
-                <button
-                  onClick={(e) => handleDeleteConversation(conv.id, e)}
-                  className="absolute top-4 right-2 p-1 hover:bg-red-100 rounded transition-colors"
-                  title="Supprimer la conversation"
-                >
-                  <X className="w-4 h-4 text-red-500 hover:text-red-700" />
-                </button>
-              </div>
-            ))
-          )}
-        </div>
-
-        <div className="flex-1 flex flex-col">
-          <div className="h-10 px-3 border-b border-slate-200 flex items-center justify-between gap-2 min-w-0">
-            {activeConversation?.seller_name && sellerShopPath ? (
-              <div className="flex items-center gap-2 flex-1 min-w-0">
-                {activeConversation?.seller_avatar ? (
-                  <MediaImg 
-                    src={activeConversation?.seller_avatar} 
-                    alt={activeConversation?.seller_name}
-                    className="w-8 h-8 rounded-full object-cover border-2 border-slate-200"
-                  />
-                ) : (
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-fuchsia-500 to-orange-500 flex items-center justify-center text-white font-bold text-xs">
-                    {activeConversation?.seller_name?.[0] || "S"}
-                  </div>
-                )}
-                <button
-                  type="button"
-                  onClick={() => navigate(sellerShopPath)}
-                  className="text-xs font-semibold text-fuchsia-600 hover:text-fuchsia-700 truncate"
-                  title="Voir la boutique"
-                >
-                  {activeConversation.seller_name}
-                </button>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2 flex-1 min-w-0">
-                {activeConversation?.seller_avatar ? (
-                  <MediaImg 
-                    src={activeConversation?.seller_avatar} 
-                    alt={activeConversation?.seller_name}
-                    className="w-8 h-8 rounded-full object-cover border-2 border-slate-200"
-                  />
-                ) : (
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-fuchsia-500 to-orange-500 flex items-center justify-center text-white font-bold text-xs">
-                    {activeConversation?.seller_name?.[0] || "S"}
-                  </div>
-                )}
-                <span className="text-xs font-semibold text-slate-900 truncate">
-                  {activeConversation?.seller_name || "Contact"}
-                </span>
-              </div>
-            )}
+      <div className="flex min-h-0 flex-1 flex-col">
+        {!activeConversationId ? (
+          <ConversationList conversations={conversations} userId={user?.id} onSelect={c => openConversation(c.id)} onDelete={handleDeleteConversation}
+            headerAction={<button type="button" onClick={closeChat} className="rounded-lg p-2 text-slate-300 hover:bg-white/10" aria-label="Fermer la messagerie"><X className="h-5 w-5" /></button>} />
+        ) : (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex min-h-12 items-center gap-3 border-b border-slate-200 px-3">
+            <button type="button" onClick={() => { stopTyping(); setActiveConversationId(null); }} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100" aria-label="Retour aux conversations">←</button>
+            <span className="min-w-0 truncate font-semibold text-slate-900">{participantName(activeConversation, user?.id)}</span>
           </div>
-
-          {canOpenProduct && (
-            <button
-              type="button"
-              onClick={() => navigate(`/produit/${activeConversation?.product_id}`)}
-              className="px-3 py-2 border-b border-slate-200 hover:bg-slate-50 flex items-center gap-2 text-left"
-            >
-              {activeConversation?.product_image ? (
-                <MediaImg
-                  src={activeConversation?.product_image}
-                  alt={activeConversation?.product_name || "Produit"}
-                  className="w-10 h-10 rounded object-cover border border-slate-200"
-                />
-              ) : (
-                <div className="w-10 h-10 rounded bg-slate-100 border border-slate-200" />
-              )}
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-slate-800 truncate">{activeConversation?.product_name || "Produit"}</p>
-                <div className="flex items-center gap-2 mt-0.5">
-                  {activeConversation?.product_promo_price_fcfa ? (
-                    <>
-                      <span className="text-[11px] font-bold text-emerald-600">
-                        {new Intl.NumberFormat("fr-FR").format(activeConversation?.product_promo_price_fcfa)} FCFA
-                      </span>
-                      {activeConversation?.product_price_fcfa && (
-                        <span className="text-[10px] text-slate-400 line-through">
-                          {new Intl.NumberFormat("fr-FR").format(activeConversation?.product_price_fcfa)} FCFA
-                        </span>
-                      )}
-                    </>
-                  ) : activeConversation?.product_price_fcfa ? (
-                    <span className="text-[11px] font-bold text-slate-700">
-                      {new Intl.NumberFormat("fr-FR").format(activeConversation?.product_price_fcfa)} FCFA
-                    </span>
-                  ) : null}
-                </div>
-                <p className="text-[11px] text-fuchsia-600 mt-0.5">Voir les détails du produit</p>
-              </div>
-            </button>
-          )}
-
+          <ConversationProduct conversation={activeConversation} />
+              <ConversationActivity typingUsers={typingUsers} recordingUsers={recordingUsers} />
           <div className="flex-1 overflow-y-auto p-3 space-y-2 bg-white">
             {loadingMessages ? (
               <p className="text-xs text-slate-500">Chargement...</p>
@@ -1203,36 +955,6 @@ const FloatingChat = () => {
               <p className="text-xs text-slate-500">Aucun message</p>
             ) : (
               <>
-                {/* Typing indicator */}
-                {typingUsers.length > 0 && (
-                  <div className="flex items-center gap-2 px-3 py-2 bg-slate-100 rounded-lg">
-                    <div className="flex gap-1">
-                      <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                      <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                      <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-                    </div>
-                    <span className="text-xs text-slate-600">
-                      {typingUsers.length === 1 
-                        ? `${typingUsers[0]?.name || 'Quelqu\'un'} est en train d'écrire...`
-                        : `${typingUsers.length} personnes sont en train d'écrire...`
-                      }
-                    </span>
-                  </div>
-                )}
-                
-                {/* Voice recording indicator */}
-                {recordingUsers.length > 0 && (
-                  <div className="flex items-center gap-2 px-3 py-2 bg-red-50 rounded-lg border border-red-200">
-                    <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
-                    <span className="text-xs text-red-600">
-                      {recordingUsers.length === 1 
-                        ? `${recordingUsers[0]?.name || 'Quelqu\'un'} est en train d'enregistrer un message vocal...`
-                        : `${recordingUsers.length} personnes sont en train d'enregistrer...`
-                      }
-                    </span>
-                  </div>
-                )}
-                
                 {messages.map((m) => {
                   const isOwn = m.sender_id === user?.id;
                   const isCustomerBubble = m.sender_type === "customer";
@@ -1248,10 +970,10 @@ const FloatingChat = () => {
                           isCustomerBubble ? "bg-slate-100 text-slate-800" : "bg-fuchsia-600 text-white"
                         }`}
                       >
-                        {m.media_type === 'image' && (
+                        {(m.media_type || m.message_type) === 'image' && (
                           <div>
                             <MediaImg 
-                              src={m.file_url} 
+                              src={m.file_url || m.attachment}
                               alt="Image partagée" 
                               className="max-w-[200px] max-h-[200px] rounded-lg object-contain"
                             />
@@ -1279,9 +1001,9 @@ const FloatingChat = () => {
                             </a>
                           </div>
                         )}
-                        {m.media_type === 'audio' && (
+                        {(m.media_type || m.message_type) === 'audio' && (
                           <div className="space-y-1">
-                            <CustomAudioPlayer audioUrl={m.file_url} duration={m.duration} />
+                            <CustomAudioPlayer audioUrl={m.file_url || m.attachment} duration={m.duration} />
                           </div>
                         )}
                         {m.content || m.text}
@@ -1373,7 +1095,7 @@ const FloatingChat = () => {
                               type="button"
                               variant="ghost"
                               size="sm"
-                              onClick={cancelRecordingWithStatus}
+                              onClick={cancelRecording}
                               className="flex-1 justify-start text-xs text-red-600"
                             >
                               Annuler
@@ -1382,7 +1104,7 @@ const FloatingChat = () => {
                               type="button"
                               variant="ghost"
                               size="sm"
-                              onClick={stopRecordingWithStatus}
+                              onClick={stopRecording}
                               className="flex-1 justify-start text-xs text-green-600"
                             >
                               Envoyer
@@ -1394,7 +1116,7 @@ const FloatingChat = () => {
                           type="button"
                           variant="ghost"
                           size="sm"
-                          onClick={startRecordingWithStatus}
+                          onClick={startRecording}
                           className="w-full justify-start"
                         >
                           <Mic className="w-4 h-4 mr-2" />
@@ -1445,6 +1167,7 @@ const FloatingChat = () => {
             />
           </form>
         </div>
+        )}
       </div>
     </div>
   );

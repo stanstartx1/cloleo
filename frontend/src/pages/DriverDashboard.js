@@ -12,6 +12,7 @@ import { Button } from '../components/ui/button';
 import { Skeleton } from '../components/ui/skeleton';
 import MapboxMap from '../components/MapboxMap';
 import FloatingChat, { useChat } from '../components/FloatingChat';
+import { ConversationList } from '../components/ConversationList';
 import DeliveryProof from '../components/DeliveryProof';
 import { geolocationService } from '../services/geolocationService';
 import { notificationService } from '../services/notificationService';
@@ -1379,52 +1380,18 @@ const DriverDashboard = () => {
             </div>
           )}
 
-          {/* Messages Section */}
+          {/* Messages de commande */}
           {activeSection === 'messages' && (
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-              <div className="p-5 border-b border-slate-100 bg-gradient-to-r from-purple-50 to-pink-50">
-                <h3 className="font-bold text-slate-900 flex items-center gap-2">
-                  <MessageCircle className="w-5 h-5 text-purple-600" />
-                  Messages de commande
-                </h3>
-              </div>
-              <div className="p-5">
-                {activeOrders.length > 0 ? (
-                  <div className="space-y-4">
-                    {activeOrders.map(order => (
-                      <div key={order.id} className="bg-slate-50 rounded-xl p-4 border border-slate-200">
-                        <div className="flex items-center justify-between mb-3">
-                          <div>
-                            <p className="font-semibold text-slate-900">{order.order_number || `#${order.id?.slice(-8)}`}</p>
-                            <p className="text-sm text-slate-600">{order.customer_name || order.delivery_address?.name}</p>
-                          </div>
-                          <Button
-                            size="sm"
-                            onClick={() => {
-                              setChatRecipient({
-                                type: 'customer',
-                                id: order.customer_id,
-                                name: order.customer_name || order.delivery_address?.name
-                              });
-                              setChatOpen(true);
-                            }}
-                            className="bg-purple-600 hover:bg-purple-700"
-                          >
-                            <MessageCircle className="w-4 h-4 mr-2" />
-                            Discuter
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="p-8 text-center">
-                    <MessageCircle className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-                    <h3 className="text-lg font-semibold text-slate-900 mb-2">Aucune commande active</h3>
-                    <p className="text-slate-600">Vous devez avoir une commande active pour discuter avec les clients</p>
-                  </div>
-                )}
-              </div>
+            <div className="h-[min(70vh,640px)] overflow-hidden rounded-2xl">
+              <ConversationList conversations={activeOrders.map(order => ({
+                id: order.id,
+                other_party_name: order.customer_name || order.delivery_address?.name || 'Client',
+                order_id: order.id,
+                product_name: order.items?.[0]?.product_name,
+                product_price_fcfa: order.items?.[0]?.price_fcfa,
+                last_message: `Commande ${order.order_number || `#${order.id?.slice(-8)}`}`,
+                updated_at: order.updated_at || order.created_at,
+              }))} userId={user?.id} onSelect={order => openOrderConversation(order.id)} />
             </div>
           )}
 

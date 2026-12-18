@@ -15,6 +15,8 @@ import axios from 'axios';
 import ChatMessageDeleteButton from './ChatMessageDeleteButton';
 import { createChatRealtime, createGlobalRealtime } from '../services/chatRealtime';
 import { useAuth } from '../context/AuthContext';
+import { ConversationList, ConversationProduct, ConversationActivity, participantName } from './ConversationList';
+import { useConversationActivity, useRemoteActivityExpiry } from '../hooks/useConversationActivity';
 
 import { API_BASE, API_URL, WS_URL } from '../config/api';
 
@@ -124,6 +126,8 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
   const [showForwardDialog, setShowForwardDialog] = useState(false);
   const [typingUsers, setTypingUsers] = useState([]);
   const [recordingUsers, setRecordingUsers] = useState([]);
+  const { notifyTyping, stopTyping } = useConversationActivity(selectedConversation?.id, token, isRecording);
+  useRemoteActivityExpiry(selectedConversation?.id, typingUsers, recordingUsers, setTypingUsers, setRecordingUsers);
   
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -170,6 +174,8 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
         endpoint = '/revendeur/conversations';
       } else if (userType === 'driver') {
         endpoint = '/driver/conversations';
+      } else if (userType === 'enterprise') {
+        endpoint = '/conversations';
       } else {
         endpoint = '/vendor/conversations';
       }
@@ -177,7 +183,7 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
       const response = await axios.get(`${API}${endpoint}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      setConversations(response.data || []);
+      setConversations(Array.isArray(response.data) ? response.data : (response.data?.conversations || []));
     } catch (error) {
       console.error('Error fetching conversations:', error);
       // Don't show error toast for 401 errors - user might not be authenticated
@@ -839,134 +845,21 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
     <div className="h-[calc(100vh-200px)] min-h-[500px]" data-testid="messages-section">
       <div className="grid md:grid-cols-3 gap-4 h-full">
         {/* Conversations List */}
-        <Card className={`overflow-hidden ${selectedConversation ? 'hidden md:block' : ''}`}>
-          <CardHeader className="border-b py-4">
-            <div className="flex items-center justify-between">
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <MessageCircle className="w-5 h-5 text-purple-600" />
-                Messages
-                {totalUnread > 0 && (
-                  <Badge className="bg-red-500 text-white animate-pulse">{totalUnread}</Badge>
-                )}
-              </CardTitle>
-            </div>
-            <div className="relative mt-3">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-              <Input
-                type="text"
-                placeholder="Rechercher..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10"
-              />
-            </div>
-          </CardHeader>
-          
-          <div className="overflow-y-auto h-[calc(100%-140px)]">
-            {filteredConversations.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-full text-center p-4">
-                <MessageCircle className="w-12 h-12 text-gray-300 mb-2" />
-                <p className="text-gray-500 text-sm">Aucune conversation</p>
-                <p className="text-gray-400 text-xs mt-1">Les messages de vos clients apparaîtront ici</p>
-              </div>
-            ) : (
-              <div className="divide-y">
-                {filteredConversations.map((conv) => (
-                  <button
-                    key={conv.id}
-                    onClick={() => handleSelectConversation(conv)}
-                    className={`w-full p-4 text-left hover:bg-gray-50 transition-colors ${
-                      selectedConversation?.id === conv.id ? 'bg-purple-50 border-l-4 border-l-purple-500' : ''
-                    }`}
-                  >
-                    <div className="flex items-start gap-3">
-                      {(userType === 'vendor' || userType === 'dropshipper' || userType === 'revendeur') ? conv?.customer_avatar : conv?.seller_avatar ? (
-                        <MediaImg 
-                          src={(userType === 'vendor' || userType === 'dropshipper' || userType === 'revendeur') ? conv.customer_avatar : conv.seller_avatar} 
-                          alt={(userType === 'vendor' || userType === 'dropshipper' || userType === 'revendeur') ? conv.customer_name : conv.seller_name}
-                          className="w-10 h-10 rounded-full object-cover border-2 border-slate-200 flex-shrink-0"
-                        />
-                      ) : (
-                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-fuchsia-500 to-orange-500 flex items-center justify-center text-white font-bold flex-shrink-0">
-                          {(userType === 'vendor' || userType === 'dropshipper' || userType === 'revendeur') ? conv?.customer_name?.[0] : conv?.seller_name?.[0] || conv?.customer_name?.[0] || "C"}
-                        </div>
-                      )}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between">
-                          <p className="font-medium text-sm truncate">
-                            {userType === 'vendor' || userType === 'dropshipper' || userType === 'revendeur' 
-                              ? (conv.customer_name || 'Client inconnu') 
-                              : (conv.seller_name || conv.customer_name || 'Interlocuteur inconnu')}
-                          </p>
-                          <div className="flex items-center gap-2">
-                            {conv.unread_count > 0 && (
-                              <Badge className="bg-purple-600 text-white text-xs">{conv.unread_count}</Badge>
-                            )}
-                            <button
-                              onClick={(e) => handleDeleteConversation(conv.id, e)}
-                              className="p-1 hover:bg-red-100 rounded transition-colors"
-                              title="Supprimer la conversation"
-                            >
-                              <X className="w-4 h-4 text-red-500 hover:text-red-700" />
-                            </button>
-                          </div>
-                        </div>
-                        <p className="text-xs text-gray-500 truncate flex items-center gap-1 mt-0.5">
-                          <Package className="w-3 h-3" />
-                          {conv.product_name}
-                        </p>
-                        {conv.last_message && (
-                          <p className="text-xs text-gray-400 truncate mt-1">{conv.last_message}</p>
-                        )}
-                        <p className="text-xs text-gray-400 mt-1">
-                          {formatDate(conv.last_message_at || conv.created_at)} • {formatTime(conv.last_message_at || conv.created_at)}
-                        </p>
-                      </div>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </Card>
+        <div className={`min-h-0 overflow-hidden rounded-xl ${selectedConversation ? 'hidden md:block' : ''}`}>
+          <ConversationList conversations={conversations} userId={user?.id} activeId={selectedConversation?.id} onSelect={handleSelectConversation} onDelete={handleDeleteConversation} />
+        </div>
 
         {/* Chat Area */}
         <Card className={`md:col-span-2 overflow-hidden flex flex-col ${!selectedConversation ? 'hidden md:flex' : ''}`}>
           {selectedConversation ? (
             <>
               {/* Chat Header */}
-              <div className="border-b p-4 bg-white">
-                <div className="flex items-center gap-3">
-                  <button 
-                    onClick={() => setSelectedConversation(null)}
-                    className="md:hidden p-1 hover:bg-gray-100 rounded"
-                  >
-                    <ChevronLeft className="w-5 h-5" />
-                  </button>
-                  
-                  <div className="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center">
-                    <User className="w-5 h-5 text-purple-600" />
-                  </div>
-                  
-                  <div className="flex-1">
-                    <p className="font-medium">{selectedConversation.customer_name}</p>
-                    <p className="text-xs text-gray-500">{selectedConversation.customer_email}</p>
-                  </div>
-                  
-                  {selectedConversation.product_image && (
-                    <div className="hidden sm:flex items-center gap-2 px-3 py-2 bg-gray-50 rounded-lg">
-                      <MediaImg 
-                        src={selectedConversation.product_image} 
-                        alt="" 
-                        className="w-8 h-8 rounded object-cover"
-                      />
-                      <span className="text-xs text-gray-600 max-w-32 truncate">
-                        {selectedConversation.product_name}
-                      </span>
-                    </div>
-                  )}
-                </div>
+              <div className="flex items-center gap-3 border-b bg-white p-3">
+                <button type="button" onClick={() => { stopTyping(); setSelectedConversation(null); }} className="rounded-lg p-2 hover:bg-slate-100 md:hidden" aria-label="Retour aux conversations"><ChevronLeft className="h-5 w-5" /></button>
+                <div className="min-w-0"><p className="truncate font-semibold">{participantName(selectedConversation, user?.id)}</p><p className="text-xs text-slate-500">Conversation</p></div>
               </div>
+              <ConversationProduct conversation={selectedConversation} />
+              <ConversationActivity typingUsers={typingUsers} recordingUsers={recordingUsers} />
 
               {/* Messages */}
               <div className="flex-1 overflow-y-auto p-4 bg-gray-50 space-y-4">
@@ -981,30 +874,6 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
                   </div>
                 ) : (
                   <>
-                    {/* Typing indicator */}
-                    {typingUsers.length > 0 && (
-                      <div className="flex items-center gap-2 px-4 py-2 bg-white rounded-lg shadow-sm mb-2">
-                        <div className="flex gap-1">
-                          <div className="w-2 h-2 bg-purple-600 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                          <div className="w-2 h-2 bg-purple-600 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                          <div className="w-2 h-2 bg-purple-600 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-                        </div>
-                        <span className="text-sm text-gray-600">
-                          {typingUsers.map(u => u.name).join(', ')} {typingUsers.length > 1 ? 'sont' : 'est'} en train d'écrire...
-                        </span>
-                      </div>
-                    )}
-
-                    {/* Voice recording indicator */}
-                    {recordingUsers.length > 0 && (
-                      <div className="flex items-center gap-2 px-4 py-2 bg-red-50 rounded-lg shadow-sm mb-2">
-                        <Mic className="w-4 h-4 text-red-600 animate-pulse" />
-                        <span className="text-sm text-red-700">
-                          {recordingUsers.map(u => u.name).join(', ')} {recordingUsers.length > 1 ? 'sont' : 'est'} en train d'enregistrer un message vocal...
-                        </span>
-                      </div>
-                    )}
-
                     {Object.entries(groupedMessages).map(([date, dateMessages]) => (
                       <div key={date}>
                         <div className="flex items-center justify-center mb-3">
@@ -1341,15 +1210,8 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
                   <Input
                     type="text"
                     value={newMessage}
-                    onChange={(e) => {
-                      setNewMessage(e.target.value);
-                      if (e.target.value.trim()) {
-                        setTypingStatus(true);
-                      } else {
-                        setTypingStatus(false);
-                      }
-                    }}
-                    onBlur={() => setTypingStatus(false)}
+                    onChange={(e) => { setNewMessage(e.target.value); notifyTyping(e.target.value); }}
+                    onBlur={stopTyping}
                     placeholder="Écrivez votre réponse..."
                     className="flex-1"
                     disabled={sending || uploadingFile}

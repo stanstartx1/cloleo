@@ -176,6 +176,20 @@ async def get_order_conversation(order_id: str, user: dict = Depends(get_current
                 return [convert_objid(item) for item in obj]
             return obj
         conv_clean = convert_objid(conv)
+        order = participants.get("order", {})
+        if user["id"] == participants.get("customer_id"):
+            conv_clean["other_party_name"] = order.get("seller_name") or "Vendeur"
+        else:
+            conv_clean["other_party_name"] = order.get("customer_name") or (order.get("delivery_address") or {}).get("name") or "Client"
+        items = order.get("items") or []
+        if items and isinstance(items[0], dict):
+            item = items[0]
+            conv_clean.update({
+                "product_id": item.get("product_id"),
+                "product_name": item.get("product_name") or item.get("name"),
+                "product_image": item.get("product_image") or item.get("image"),
+                "product_price_fcfa": item.get("price_fcfa") or item.get("price"),
+            })
         messages_clean = convert_objid(messages)
         return {"conversation": conv_clean, "messages": messages_clean, "order_id": order_id}
     except Exception as e:
@@ -183,6 +197,34 @@ async def get_order_conversation(order_id: str, user: dict = Depends(get_current
         import traceback
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"Erreur lors de la récupération de la conversation: {str(e)}")
+
+
+@router.post("/conversation/{order_id}/typing")
+async def set_order_typing(order_id: str, payload: dict, user: dict = Depends(get_current_user)):
+    participants = await _get_order_participants(order_id)
+    if not _can_access(user, participants):
+        raise HTTPException(status_code=403, detail="Accès non autorisé")
+    if _manager:
+        await _manager.broadcast_to_room(f"order_chat_{order_id}", {
+            "type": "typing_status", "conversation_id": order_id,
+            "user_id": user["id"], "user_name": user.get("name"),
+            "is_typing": bool(payload.get("is_typing")),
+        })
+    return {"ok": True}
+
+
+@router.post("/conversation/{order_id}/voice-recording")
+async def set_order_recording(order_id: str, payload: dict, user: dict = Depends(get_current_user)):
+    participants = await _get_order_participants(order_id)
+    if not _can_access(user, participants):
+        raise HTTPException(status_code=403, detail="Accès non autorisé")
+    if _manager:
+        await _manager.broadcast_to_room(f"order_chat_{order_id}", {
+            "type": "voice_recording_status", "conversation_id": order_id,
+            "user_id": user["id"], "user_name": user.get("name"),
+            "is_recording": bool(payload.get("is_recording")),
+        })
+    return {"ok": True}
 
 
 @router.post("/send")
@@ -195,7 +237,7 @@ async def send_order_message(payload: dict, user: dict = Depends(get_current_use
         raise HTTPException(status_code=403, detail="Accès non autorisé")
 
     message_type = payload.get("message_type", "text")
-    if message_type not in {"text", "image", "location"}:
+    if message_type not in {"text", "image", "audio", "location"}:
         raise HTTPException(status_code=400, detail="Type de message non pris en charge")
     content = str(payload.get("content", "")).strip()
     if message_type == "text" and not content:
@@ -263,9 +305,10 @@ async def upload_chat_media(
     if not _can_access(user, participants):
         raise HTTPException(status_code=403, detail="Accès non autorisé")
 
-    allowed_types = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
+    allowed_types = ({"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"} if message_type == "image" else
+                     {"audio/webm": ".webm", "audio/ogg": ".ogg", "audio/mpeg": ".mp3", "audio/mp4": ".m4a", "audio/wav": ".wav"} if message_type == "audio" else {})
     if file.content_type not in allowed_types:
-        raise HTTPException(status_code=400, detail="Seules les images JPEG, PNG et WebP sont acceptées")
+        raise HTTPException(status_code=400, detail="Format de média non pris en charge")
     content = await file.read()
     if not content or len(content) > 8 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="Image vide ou supérieure à 8 Mo")
@@ -280,7 +323,7 @@ async def upload_chat_media(
     payload = {
         "order_id": order_id,
         "message_type": message_type,
-        "content": "Photo du colis" if message_type == "image" else file.filename,
+        "content": "Photo du colis" if message_type == "image" else "Message vocal",
         "attachment": url,
     }
     return await send_order_message(payload, user)

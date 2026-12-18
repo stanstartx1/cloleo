@@ -17,6 +17,8 @@ import ChatMessageDeleteButton from '../components/ChatMessageDeleteButton';
 import { API_BASE, API_URL } from '../config/api';
 import { createChatRealtime } from '../services/chatRealtime';
 import notificationService from '../services/notificationService';
+import { ConversationList, ConversationProduct, ConversationActivity, participantName } from '../components/ConversationList';
+import { useConversationActivity, useRemoteActivityExpiry } from '../hooks/useConversationActivity';
 const API = API_URL;
 
 // Custom Audio Player Component (WhatsApp-style)
@@ -118,6 +120,8 @@ const CustomerChatPage = () => {
   const [recordingTime, setRecordingTime] = useState(0);
   const [typingUsers, setTypingUsers] = useState([]);
   const [recordingUsers, setRecordingUsers] = useState([]);
+  const { notifyTyping, stopTyping } = useConversationActivity(selectedConversation?.id, token, isRecording);
+  useRemoteActivityExpiry(selectedConversation?.id, typingUsers, recordingUsers, setTypingUsers, setRecordingUsers);
   const [isTyping, setIsTyping] = useState(false);
   const [isRealtimeConnected, setIsRealtimeConnected] = useState(false);
   
@@ -272,7 +276,7 @@ const CustomerChatPage = () => {
     setSending(true);
     
     // Stop typing indicator
-    await setTypingStatus(false);
+    stopTyping();
 
     const optimisticMessage = {
       id: `temp-${Date.now()}`,
@@ -328,29 +332,10 @@ const CustomerChatPage = () => {
   };
   
   const handleTyping = (e) => {
-    const value = e.target.value;
-    setNewMessage(value);
-    
-    if (value.trim() && !isTyping) {
-      setIsTyping(true);
-      setTypingStatus(true);
-      
-      // Clear previous timeout
-      if (typingTimeoutRef.current) {
-        clearTimeout(typingTimeoutRef.current);
-      }
-      
-      // Stop typing after 3 seconds of inactivity
-      typingTimeoutRef.current = setTimeout(() => {
-        setIsTyping(false);
-        setTypingStatus(false);
-      }, 3000);
-    } else if (!value.trim() && isTyping) {
-      setIsTyping(false);
-      setTypingStatus(false);
-    }
+    setNewMessage(e.target.value);
+    notifyTyping(e.target.value);
   };
-  
+
   // Voice recording indicator functionality
   const setVoiceRecordingStatus = async (isRecording) => {
     if (!selectedConversation || !token) return;
@@ -770,231 +755,27 @@ const CustomerChatPage = () => {
         <div className="premium-panel-soft rounded-2xl shadow-lg border border-gray-200 overflow-hidden" style={{ height: 'calc(100vh - 180px)', minHeight: '500px', maxHeight: '800px' }}>
           <div className="flex h-full">
             
-            {/* Conversations List (Left Panel) */}
-            <div className={`w-full md:w-80 lg:w-96 border-r border-gray-200 flex flex-col ${selectedConversation ? 'hidden md:flex' : 'flex'}`}>
-              {/* Header */}
-              <div className="p-4 border-b border-gray-200 bg-gradient-to-r from-purple-600 to-indigo-600">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex-1 min-w-0">
-                    <h1 className="text-lg md:text-xl font-bold text-white flex items-center gap-2">
-                      <MessageCircle className="w-5 h-5 md:w-6 md:h-6 flex-shrink-0" />
-                      <span className="truncate">Mes Messages</span>
-                    </h1>
-                    <p className="text-purple-200 text-xs md:text-sm mt-1 truncate">{conversations.length} conversation(s)</p>
-                  </div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={handleLogout}
-                    className="bg-white/20 text-white hover:bg-white/30 border border-white/30 flex-shrink-0"
-                  >
-                    <LogOut className="w-4 h-4 mr-1" />
-                    <span className="hidden sm:inline">Déconnexion</span>
-                  </Button>
-                </div>
-              </div>
-              
-              {/* Search */}
-              <div className="p-3 border-b border-gray-100">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                  <Input
-                    placeholder="Rechercher..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-9 bg-gray-50 border-gray-200"
-                  />
-                </div>
-              </div>
-              
-              {/* Conversations List */}
-              <div className="flex-1 overflow-y-auto">
-                {filteredConversations.length === 0 ? (
-                  <div className="p-8 text-center text-gray-500">
-                    <MessageCircle className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-                    <p className="font-medium">Aucune conversation</p>
-                    <p className="text-sm mt-1">Contactez un vendeur pour démarrer</p>
-                  </div>
-                ) : (
-                  filteredConversations.map((conv) => (
-                    <button
-                      key={conv.id}
-                      onClick={() => {
-                        setSelectedConversation(conv);
-                        loadMessages(conv.id, true);
-                      }}
-                      className={`w-full p-3 md:p-4 flex items-start gap-2 md:gap-3 hover:bg-gray-50 transition-colors border-b border-gray-100 text-left ${
-                        selectedConversation?.id === conv.id ? 'bg-purple-50 border-l-4 border-l-purple-600' : ''
-                      }`}
-                      data-testid={`conversation-${conv.id}`}
-                    >
-                      {/* Product Image */}
-                      <div className="relative flex-shrink-0">
-                        {conv.product_image ? (
-                          <MediaImg 
-                            src={conv.product_image} 
-                            alt="" 
-                            className="w-12 h-12 md:w-14 md:h-14 rounded-xl object-cover border border-gray-200"
-                          />
-                        ) : (
-                          <div className="w-12 h-12 md:w-14 md:h-14 rounded-xl bg-gradient-to-br from-purple-500 to-indigo-500 flex items-center justify-center">
-                            <Store className="w-5 h-5 md:w-6 md:h-6 text-white" />
-                          </div>
-                        )}
-                        {conv.unread_count > 0 && (
-                          <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center font-bold">
-                            {conv.unread_count}
-                          </span>
-                        )}
-                      </div>
-                      
-                      {/* Conversation Info */}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2 min-w-0">
-                            {conv?.seller_avatar ? (
-                              <MediaImg 
-                                src={conv.seller_avatar} 
-                                alt={conv.seller_name}
-                                className="w-8 h-8 rounded-full object-cover border-2 border-slate-200 flex-shrink-0"
-                              />
-                            ) : (
-                              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-fuchsia-500 to-orange-500 flex items-center justify-center text-white font-bold flex-shrink-0 text-sm">
-                                {conv?.seller_name?.[0] || "V"}
-                              </div>
-                            )}
-                            <p className="font-semibold text-gray-900 truncate text-sm md:text-base">{conv.seller_name || 'Vendeur'}</p>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs text-gray-400 flex-shrink-0">
-                              {formatLastMessageTime(conv.last_message_at)}
-                            </span>
-                            <button
-                              onClick={(e) => handleDeleteConversation(conv.id, e)}
-                              className="p-1 hover:bg-red-100 rounded transition-colors"
-                              title="Supprimer la conversation"
-                            >
-                              <X className="w-4 h-4 text-red-500 hover:text-red-700" />
-                            </button>
-                          </div>
-                        </div>
-                        <p className="text-xs md:text-sm text-purple-600 truncate">{conv.product_name}</p>
-                        <p className="text-xs md:text-sm text-gray-500 truncate mt-1">
-                          {conv.last_message || 'Démarrez la conversation...'}
-                        </p>
-                      </div>
-                      
-                      <ChevronRight className="w-4 h-4 text-gray-400 flex-shrink-0 mt-1" />
-                    </button>
-                  ))
-                )}
-              </div>
+            {/* Conversations List */}
+            <div className={`min-h-0 w-full md:w-80 lg:w-96 ${selectedConversation ? 'hidden md:block' : 'block'}`}>
+              <ConversationList conversations={conversations} userId={user?.id} activeId={selectedConversation?.id}
+                onSelect={c => { setSelectedConversation(c); loadMessages(c.id, true); }} onDelete={handleDeleteConversation}
+                headerAction={<button type="button" onClick={handleLogout} className="rounded-lg p-2 text-slate-300 hover:bg-white/10" aria-label="Déconnexion"><LogOut className="h-4 w-4" /></button>} />
             </div>
-            
+
             {/* Chat Area (Right Panel) */}
             <div className={`flex-1 flex flex-col ${selectedConversation ? 'flex' : 'hidden md:flex'}`}>
               {selectedConversation ? (
                 <>
                   {/* Chat Header */}
-                  <div className="p-3 md:p-4 border-b border-gray-200 bg-white flex items-center gap-3 md:gap-4">
-                    <button
-                      onClick={() => {
-                        setSelectedConversation(null);
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }}
-                      className="md:hidden p-2 hover:bg-gray-100 rounded-full flex-shrink-0"
-                    >
-                      <ArrowLeft className="w-5 h-5" />
-                    </button>
-                    
-                    {/* Clickable Product Image */}
-                    <Link 
-                      to={`/produit/${selectedConversation.product_id}`}
-                      className="flex-shrink-0 hover:opacity-80 transition-opacity"
-                      title="Voir le produit"
-                    >
-                      {selectedConversation.product_image ? (
-                        <MediaImg 
-                          src={selectedConversation.product_image} 
-                          alt="" 
-                          className="w-10 h-10 md:w-12 md:h-12 rounded-xl object-cover border-2 border-purple-200 hover:border-purple-400 transition-colors"
-                        />
-                      ) : (
-                        <div className="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-gradient-to-br from-purple-500 to-indigo-500 flex items-center justify-center">
-                          <ImageIcon className="w-4 h-4 md:w-5 md:h-5 text-white" />
-                        </div>
-                      )}
-                    </Link>
-                    
-                    <div className="flex-1 min-w-0">
-                      {/* Clickable Seller Name with Avatar */}
-                      <div className="flex items-center gap-2">
-                        {selectedConversation?.seller_avatar ? (
-                          <MediaImg 
-                            src={selectedConversation.seller_avatar} 
-                            alt={selectedConversation.seller_name}
-                            className="w-8 h-8 rounded-full object-cover border-2 border-slate-200 flex-shrink-0"
-                          />
-                        ) : (
-                          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-fuchsia-500 to-orange-500 flex items-center justify-center text-white font-bold flex-shrink-0 text-sm">
-                            {selectedConversation?.seller_name?.[0] || "V"}
-                          </div>
-                        )}
-                        <Link 
-                          to={`/vendeur-boutique/${selectedConversation.seller_id}`}
-                          className="font-semibold text-gray-900 hover:text-purple-600 transition-colors flex items-center gap-1"
-                          title="Voir la boutique"
-                        >
-                          {selectedConversation.seller_name}
-                          <ChevronRight className="w-4 h-4" />
-                        </Link>
-                      </div>
-                      <Link 
-                        to={`/produit/${selectedConversation.product_id}`}
-                        className="text-sm text-purple-600 truncate hover:underline block"
-                      >
-                        {selectedConversation.product_name}
-                      </Link>
-                    </div>
-                    
-                    <div className="flex items-center gap-1 text-xs text-green-500 bg-green-50 px-2 py-1 rounded-full">
-                      <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
-                      En ligne
-                    </div>
+                  <div className="flex items-center gap-3 border-b border-gray-200 bg-white p-3 md:p-4">
+                    <button type="button" onClick={() => { stopTyping(); setSelectedConversation(null); }} className="rounded-full p-2 hover:bg-gray-100 md:hidden" aria-label="Retour aux conversations"><ArrowLeft className="h-5 w-5" /></button>
+                    <span className="min-w-0 truncate font-semibold text-gray-900">{participantName(selectedConversation, user?.id)}</span>
                   </div>
-                  
+                  <ConversationProduct conversation={selectedConversation} />
+              <ConversationActivity typingUsers={typingUsers} recordingUsers={recordingUsers} />
+
                   {/* Messages */}
                   <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50">
-                    {/* Typing indicator */}
-                    {typingUsers.length > 0 && (
-                      <div className="flex items-center gap-2 px-4 py-2 bg-slate-100 rounded-lg">
-                        <div className="flex gap-1">
-                          <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                          <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                          <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-                        </div>
-                        <span className="text-xs text-slate-600">
-                          {typingUsers.length === 1 
-                            ? `${typingUsers[0]?.name || 'Quelqu\'un'} est en train d'écrire...`
-                            : `${typingUsers.length} personnes sont en train d'écrire...`
-                          }
-                        </span>
-                      </div>
-                    )}
-                    
-                    {/* Voice recording indicator */}
-                    {recordingUsers.length > 0 && (
-                      <div className="flex items-center gap-2 px-4 py-2 bg-red-50 rounded-lg border border-red-200">
-                        <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
-                        <span className="text-xs text-red-600">
-                          {recordingUsers.length === 1 
-                            ? `${recordingUsers[0]?.name || 'Quelqu\'un'} est en train d'enregistrer un message vocal...`
-                            : `${recordingUsers.length} personnes sont en train d'enregistrer...`
-                          }
-                        </span>
-                      </div>
-                    )}
-                    
                     {Object.entries(groupedMessages).map(([date, dateMessages]) => (
                       <div key={date}>
                         <div className="flex items-center justify-center my-4">

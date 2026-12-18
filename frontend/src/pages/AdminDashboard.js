@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useChat } from '../components/FloatingChat';
+import { ConversationList } from '../components/ConversationList';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Skeleton } from '../components/ui/skeleton';
@@ -507,8 +508,8 @@ const AdminDashboard = () => {
     }
   };
 
-  const handleOpenConversation = (conversationId) => {
-    openConversation(conversationId);
+  const handleOpenConversation = (conversation) => {
+    openConversation(conversation.id, conversation);
   };
 
   const fetchAdminConversations = async () => {
@@ -2431,80 +2432,13 @@ const CategoriesSection = ({
   );
 };
 
-const AdminMessagesSection = ({ conversations, onRefresh, onOpenConversation }) => {
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold">Messages ({conversations.length})</h2>
-        <Button variant="outline" onClick={onRefresh}>
-          <RefreshCw className="w-4 h-4 mr-2" /> Actualiser
-        </Button>
-      </div>
-
-      <div className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
-        <div className="overflow-x-auto touch-scroll-x">
-          <table className="w-full">
-            <thead className="bg-slate-700/50">
-              <tr>
-                <th className="text-left p-4 text-sm font-medium text-slate-400">Conversation</th>
-                <th className="text-left p-4 text-sm font-medium text-slate-400">Dernier message</th>
-                <th className="text-left p-4 text-sm font-medium text-slate-400">Date</th>
-                <th className="text-left p-4 text-sm font-medium text-slate-400">Non lus</th>
-                <th className="text-left p-4 text-sm font-medium text-slate-400">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {conversations.map((conv) => (
-                <tr key={conv.id} className="border-t border-slate-700 hover:bg-slate-700/20">
-                  <td className="p-4">
-                    <div className="flex items-center gap-3">
-                      {conv?.seller_avatar ? (
-                        <MediaImg 
-                          src={conv.seller_avatar} 
-                          alt={conv.seller_name}
-                          className="w-10 h-10 rounded-full object-cover border-2 border-slate-600"
-                        />
-                      ) : (
-                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-fuchsia-500 to-orange-500 flex items-center justify-center text-white font-bold">
-                          {conv?.seller_name?.[0] || "U"}
-                        </div>
-                      )}
-                      <div>
-                        <p className="font-medium">{conv.seller_name || 'Utilisateur'}</p>
-                        <p className="text-xs text-slate-400">{conv.product_name || 'Message direct'}</p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="p-4 text-sm text-slate-300">{conv.last_message || 'Aucun message'}</td>
-                  <td className="p-4 text-sm text-slate-400">
-                    {conv.updated_at ? new Date(conv.updated_at).toLocaleString('fr-FR') : '-'}
-                  </td>
-                  <td className="p-4">
-                    {(conv.unread_customer || 0) > 0 ? (
-                      <span className="px-2 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold">
-                        {conv.unread_customer}
-                      </span>
-                    ) : (
-                      <span className="text-xs text-slate-500">0</span>
-                    )}
-                  </td>
-                  <td className="p-4">
-                    <Button size="sm" onClick={() => onOpenConversation(conv.id)} className="bg-fuchsia-600 hover:bg-fuchsia-700">
-                      Ouvrir le chat
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {conversations.length === 0 && (
-          <div className="p-12 text-center text-slate-500">Aucune conversation pour le moment</div>
-        )}
-      </div>
-    </div>
-  );
-};
+const AdminMessagesSection = ({ conversations, onRefresh, onOpenConversation }) => (
+  <div className="h-[min(70vh,640px)] overflow-hidden rounded-2xl">
+    <ConversationList conversations={conversations.map(c => ({ ...c, unread_count: c.unread_customer || 0 }))}
+      onSelect={c => onOpenConversation(c)}
+      headerAction={<Button variant="outline" size="sm" onClick={onRefresh}><RefreshCw className="mr-2 h-4 w-4" /> Actualiser</Button>} />
+  </div>
+);
 
 const SupportSection = ({ supportRequests, onRefresh }) => {
   return (

@@ -1,0 +1,103 @@
+import React, { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { MessageCircle, Package, Search, Trash2 } from 'lucide-react';
+import MediaImg from './MediaImg';
+
+const priceLabel = (conversation) => {
+  const price = conversation.product_promo_price_fcfa || conversation.product_price_fcfa;
+  return price != null ? `${new Intl.NumberFormat('fr-FR').format(price)} FCFA` : '';
+};
+
+const dateLabel = (value) => {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toDateString() === new Date().toDateString()
+    ? date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+    : date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+};
+
+export const participantName = (conversation, userId) => conversation?.other_party_name ||
+  (conversation?.seller_id === userId ? conversation?.customer_name : conversation?.seller_name) ||
+  conversation?.customer_name || conversation?.seller_name || 'Interlocuteur';
+
+export function ConversationList({ conversations = [], userId, activeId, onSelect, onDelete, headerAction }) {
+  const [query, setQuery] = useState('');
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [audience, setAudience] = useState('all');
+  const unread = conversations.reduce((sum, c) => sum + (Number(c.unread_count) || 0), 0);
+  const filtered = useMemo(() => {
+    const term = query.trim().toLocaleLowerCase('fr');
+    return conversations.filter(c => (audience === 'all' || (audience === 'sellers' ? c.customer_id === userId : c.seller_id === userId)) &&
+      (!unreadOnly || Number(c.unread_count) > 0) &&
+      (!term || [participantName(c, userId), c.product_name, c.order_id, c.last_message]
+        .some(value => String(value || '').toLocaleLowerCase('fr').includes(term))));
+  }, [conversations, query, unreadOnly, audience, userId]);
+  return (
+    <section className="flex h-full min-h-0 flex-col bg-[#111c2d] text-slate-100">
+      <div className="shrink-0 space-y-3 border-b border-slate-700/70 bg-gradient-to-br from-[#182b43] to-[#252039] p-4">
+        <div className="flex items-center justify-between gap-2">
+          <div><h2 className="text-xl font-bold">Messagerie</h2><p className="text-sm font-medium text-orange-400">{unread} non lu{unread > 1 ? 's' : ''}</p></div>
+          {headerAction}
+        </div>
+        {userId && conversations.some(c => c.customer_id === userId || c.seller_id === userId) && (
+          <div className="flex gap-1 rounded-xl bg-[#243246] p-1" aria-label="Type de contact">
+            {[[ 'all', 'Toutes' ], [ 'sellers', 'Vendeurs' ], [ 'buyers', 'Acheteurs' ]].map(([value, label]) => (
+              <button key={value} type="button" aria-pressed={audience === value} onClick={() => setAudience(value)}
+                className={`flex-1 rounded-lg px-2 py-2 text-xs font-semibold ${audience === value ? 'bg-gradient-to-r from-purple-600 to-orange-500 text-white' : 'text-slate-300'}`}>{label}</button>
+            ))}
+          </div>
+        )}
+        <label className="flex items-center gap-2 rounded-xl border border-slate-600 bg-[#243246] px-3 py-2.5 text-slate-300">
+          <Search className="h-4 w-4 shrink-0" />
+          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Rechercher un produit ou un contact…" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-400" />
+        </label>
+        <div className="flex gap-2" aria-label="Filtrer les conversations">
+          {[[false, 'Tout'], [true, `Non lus (${unread})`]].map(([value, label]) => (
+            <button key={label} type="button" aria-pressed={unreadOnly === value} onClick={() => setUnreadOnly(value)} className={`rounded-full border px-3 py-1.5 text-xs font-medium ${unreadOnly === value ? 'border-orange-400 bg-orange-500/20 text-orange-300' : 'border-slate-600 text-slate-300'}`}>{label}</button>
+          ))}
+        </div>
+      </div>
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
+        {filtered.length === 0 && <div className="py-10 text-center text-sm text-slate-400"><MessageCircle className="mx-auto mb-2 h-8 w-8" />Aucune conversation</div>}
+        {filtered.map(c => {
+          const name = participantName(c, userId);
+          const avatar = c.seller_id === userId ? c.customer_avatar : c.seller_avatar;
+          return <div key={c.id} className={`relative rounded-xl border ${activeId === c.id ? 'border-orange-400' : 'border-slate-700'} bg-[#1d2b3e]`}>
+            <button type="button" onClick={() => onSelect(c)} className={`flex w-full items-start gap-3 p-3 text-left hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400 rounded-xl ${onDelete ? "pr-8" : ""}`}>
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-orange-400 bg-gradient-to-br from-purple-600 to-orange-500 text-lg font-bold text-white">
+                {avatar ? <MediaImg src={avatar} alt="" className="h-full w-full object-cover" /> : name.charAt(0).toUpperCase()}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center justify-between gap-2"><span className="truncate font-semibold">{name}</span><span className="shrink-0 text-xs text-slate-400">{dateLabel(c.last_message_at || c.updated_at || c.created_at)}</span></span>
+                {c.product_name && <span className="mt-1 flex items-center gap-1.5 text-xs text-slate-300"><Package className="h-3.5 w-3.5 shrink-0 text-orange-300" /><span className="truncate">{c.product_name}</span>{priceLabel(c) && <span className="shrink-0 font-semibold">· {priceLabel(c)}</span>}</span>}
+                <span className="mt-1 flex items-center gap-2"><span className="min-w-0 flex-1 truncate text-sm text-slate-400">{c.last_message || 'Démarrer la discussion'}</span>{Number(c.unread_count) > 0 && <span className="rounded-full bg-orange-500 px-2 py-0.5 text-xs font-bold text-white">{c.unread_count}</span>}</span>
+              </span>
+            </button>
+            {onDelete && <button type="button" aria-label={`Supprimer la conversation avec ${name}`} onClick={e => onDelete(c.id, e)} className="absolute bottom-2 right-2 rounded bg-[#1d2b3e] p-1 text-slate-400 hover:text-red-400"><Trash2 className="h-3.5 w-3.5" /></button>}
+          </div>;
+        })}
+      </div>
+    </section>
+  );
+}
+
+export function ConversationProduct({ conversation }) {
+  if ((!conversation?.product_id && !conversation?.product_name) || String(conversation?.product_id).startsWith('admin-chat-')) return null;
+  const content = <><span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-200 text-slate-500">
+    {conversation.product_image ? <MediaImg src={conversation.product_image} alt="" className="h-full w-full object-cover" /> : <Package className="h-5 w-5" />}
+  </span><span className="min-w-0"><span className="block text-xs font-medium text-slate-500">Produit concerné</span><span className="block truncate text-sm font-semibold text-slate-900">{conversation.product_name || 'Voir le produit'}</span>{priceLabel(conversation) && <span className="block text-xs font-bold text-orange-600">{priceLabel(conversation)}</span>}</span></>;
+  const className = 'mx-3 my-2 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2';
+  return conversation.product_id
+    ? <Link to={`/produit/${conversation.product_id}`} className={`${className} hover:bg-slate-100`}>{content}</Link>
+    : <div className={className}>{content}</div>;
+}
+
+export function ConversationActivity({ typingUsers = [], recordingUsers = [] }) {
+  if (!typingUsers.length && !recordingUsers.length) return null;
+  const names = users => users.map(u => u.name || 'Votre interlocuteur').join(', ');
+  return <div role="status" aria-live="polite" className="mx-3 mb-1 space-y-1 text-xs">
+    {!!typingUsers.length && <p className="rounded-lg bg-slate-100 px-3 py-2 text-slate-700">{names(typingUsers)} {typingUsers.length > 1 ? 'sont' : 'est'} en train d’écrire…</p>}
+    {!!recordingUsers.length && <p className="rounded-lg bg-orange-50 px-3 py-2 text-orange-700">{names(recordingUsers)} {recordingUsers.length > 1 ? 'enregistrent' : 'enregistre'} un message vocal…</p>}
+  </div>;
+}
