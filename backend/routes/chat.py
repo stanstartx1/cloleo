@@ -182,7 +182,8 @@ async def start_conversation(
     # Check if conversation already exists with this customer and seller (regardless of product)
     existing = await db.conversations.find_one({
         "customer_id": user["id"],
-        "seller_id": seller_id
+        "seller_id": seller_id,
+        "kind": {"$ne": "forum_direct"}
     }, {"_id": 0})
     
     if existing:
@@ -232,6 +233,37 @@ async def start_conversation(
         "updated_at": datetime.now(timezone.utc).isoformat()
     }
     
+    await db.conversations.insert_one(conversation)
+    conversation.pop("_id", None)
+    return conversation
+
+
+@router.post("/shop/{seller_id}")
+async def start_shop_conversation(seller_id: str, user: dict = Depends(get_current_user)):
+    """Open a conversation with a shop, including when it has no products."""
+    if seller_id == user["id"]:
+        raise HTTPException(status_code=400, detail="Vous ne pouvez pas contacter votre propre boutique")
+    seller = await db.users.find_one(
+        {"id": seller_id, "role": {"$in": ["vendor", "enterprise", "revendeur", "dropshipper"]}},
+        {"_id": 0, "id": 1, "name": 1, "shop_name": 1, "shop_slug": 1, "role": 1, "profile_photo": 1},
+    )
+    if not seller:
+        raise HTTPException(status_code=404, detail="Boutique introuvable")
+    existing = await db.conversations.find_one(
+        {"customer_id": user["id"], "seller_id": seller_id, "kind": {"$ne": "forum_direct"}}, {"_id": 0}
+    )
+    if existing:
+        return existing
+    now = datetime.now(timezone.utc).isoformat()
+    conversation = {
+        "id": str(uuid.uuid4()), "kind": "shop_direct",
+        "customer_id": user["id"], "customer_name": user.get("name"), "customer_email": user.get("email"),
+        "seller_id": seller_id, "seller_name": seller.get("shop_name") or seller.get("name") or "Vendeur",
+        "seller_type": seller.get("role"), "seller_shop_slug": seller.get("shop_slug"),
+        "seller_avatar": seller.get("profile_photo"), "product_id": None, "product_name": None,
+        "last_message": None, "last_message_at": None, "unread_customer": 0, "unread_seller": 0,
+        "created_at": now, "updated_at": now,
+    }
     await db.conversations.insert_one(conversation)
     conversation.pop("_id", None)
     return conversation

@@ -388,7 +388,7 @@ const AppRoutes = () => {
           <StandaloneDashboardLayout><RevendeurEditProduct /></StandaloneDashboardLayout>
         </ProtectedRoute>
       } />
-      <Route path="/boutique/:shopSlug" element={<RevendeurShopPage />} />
+      <Route path="/boutique/:shopSlug" element={<PublicLayout><RevendeurShopPage /></PublicLayout>} />
       <Route path="/revendeur-produit/:productId" element={<PublicLayout><RevendeurProductPage /></PublicLayout>} />
 
       {/* Enterprise Routes */}

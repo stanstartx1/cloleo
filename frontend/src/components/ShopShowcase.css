@@ -1,0 +1,76 @@
+.shop-showcase,.shop-extra,.shop-catalog{background:#101a27;color:#f1f5f9}
+.shop-showcase{overflow:hidden}
+.shop-cover{height:clamp(125px,19vw,245px);position:relative;background-color:#152537;background-image:radial-gradient(ellipse at 50% 100%,#d79a4855,transparent 38%),linear-gradient(145deg,transparent 40%,#e5a64a35 41%,transparent 42%),linear-gradient(215deg,transparent 40%,#65b4d435 41%,transparent 42%),repeating-linear-gradient(90deg,#ffffff0c 0 1px,transparent 1px 38px),repeating-linear-gradient(0deg,#ffffff0c 0 1px,transparent 1px 38px),linear-gradient(120deg,#132133,#26394a,#101b29);background-size:cover;background-position:center;border-bottom:1px solid #cf9b5366}
+.shop-cover-badge,.shop-verified,.shop-online{display:inline-flex;align-items:center;gap:6px;border-radius:999px;font-size:12px;font-weight:600}
+.shop-cover-badge{position:absolute;top:14px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#152231dd;border:1px solid #c99558;padding:6px 12px;color:#ffe1a7}
+.shop-identity{text-align:center;padding:0 16px 12px}
+.shop-avatar-ring{position:relative;margin:-55px auto 8px;width:112px;height:112px;padding:5px;border-radius:50%;background:conic-gradient(#eeb966,#6ec8e7,#eeb966,#67bfdc,#eeb966);box-shadow:0 0 20px #e8ae5555;border:3px solid #253547}
+.shop-avatar{width:100%;height:100%;overflow:hidden;border:2px solid #d3a568;border-radius:50%;display:grid;place-items:center;background:#22334b;color:#f5c477}
+.shop-avatar img{width:100%;height:100%;object-fit:cover}
+.shop-verified{color:#ffdb98;border:1px solid #b8894c;background:#233144;padding:4px 10px}
+.shop-identity h1{font-size:clamp(26px,4vw,42px);font-weight:750;line-height:1.15;margin:8px 0 4px;overflow-wrap:anywhere}
+.shop-location,.shop-member{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;color:#b8c6d7;font-size:14px}
+.shop-member{margin-top:6px;font-size:12px}
+.shop-online{background:#124533;color:#8ce1ad;padding:3px 8px}
+.shop-header-content{max-width:1120px;margin:auto;padding:0 20px 16px}
+.shop-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.shop-stat{min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px;background:#202d3d;border:1px solid #364659;border-radius:12px;padding:12px;color:#e7ad57}
+.shop-stat strong{color:#f8fafc;font-size:20px;line-height:1.2}
+.shop-stat span{flex-basis:100%;font-size:12px;color:#b8c6d7}
+.shop-actions,.shop-tools{display:flex;gap:10px;align-items:center;margin-top:14px}
+.shop-actions button,.shop-tools button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #415168;border-radius:10px;color:#e8eef6;background:#223044;font-weight:600;padding:11px 16px}
+.shop-actions button{flex:1}
+.shop-actions .shop-primary{background:linear-gradient(115deg,#ffc36b,#f49a2f);border-color:#f3ac4e;color:#25190b}
+.shop-actions button:disabled,.shop-tools button:disabled{opacity:.55}
+.shop-tools{flex-wrap:wrap;gap:6px;margin-top:10px}
+.shop-tools button{font-size:12px;padding:6px 10px;border-radius:999px}
+.shop-tabs{background:#192636;border-top:1px solid #324055;border-bottom:1px solid #324055;overflow-x:auto;scrollbar-width:thin}
+.shop-tabs>div{display:flex;gap:16px;max-width:1120px;margin:auto;padding:0 20px;width:max-content;min-width:min(100%,1120px)}
+.shop-tabs button{white-space:nowrap;padding:13px 2px;color:#b9c6d6;font-size:14px;border-bottom:2px solid transparent}
+.shop-tabs button[aria-current]{color:#ffc46e;border-color:#f6a63d;font-weight:700}
+.shop-featured,.shop-extra{max-width:1120px;margin:auto;padding:18px 20px}
+.shop-featured h2,.shop-extra h2{font-size:20px;font-weight:700;margin-bottom:12px}
+.shop-featured-scroll{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:5px;scrollbar-width:thin}
+.shop-featured-item{display:flex;align-items:center;gap:10px;flex:0 0 220px;min-width:0;padding:9px;background:#202d3d;border:1px solid #364659;border-radius:12px;scroll-snap-align:start;color:#f1f5f9}
+.shop-featured-item img,.shop-featured-placeholder{width:54px;height:54px;object-fit:cover;border-radius:7px;flex-shrink:0;background:#35445a;display:grid;place-items:center}
+.shop-featured-item span{min-width:0}
+.shop-featured-item strong{display:block;font-size:13px;line-height:1.25;overflow-wrap:anywhere}
+.shop-featured-item small,.shop-featured-item em{display:block;color:#ffc16b;font-size:12px;font-style:normal}
+.shop-review{padding:12px 0;border-bottom:1px solid #364659}
+.shop-review span{color:#ffc16b}
+.shop-extra p{color:#c2cedb;margin-top:6px}
+.shop-catalog{min-height:220px}
+.shop-catalog h2{color:inherit}
+@media(max-width:640px){
+ .shop-cover{height:125px}
+ .shop-avatar-ring{width:100px;height:100px;margin-top:-48px}
+ .shop-header-content,.shop-featured,.shop-extra{padding-left:12px;padding-right:12px}
+ .shop-stats{gap:6px}
+ .shop-stat{padding:8px 5px;gap:3px;align-content:flex-start;justify-content:center;text-align:center}
+ .shop-stat svg{width:13px;height:13px}
+ .shop-stat strong{font-size:16px}
+ .shop-stat span{font-size:10px;line-height:1.3}
+ .shop-actions{gap:7px;margin-top:10px}
+ .shop-actions button{font-size:12px;padding:10px 5px;gap:4px}
+ .shop-actions svg{width:15px;height:15px;flex-shrink:0}
+ .shop-tabs>div{padding:0 12px;gap:15px}
+ .shop-tabs button{font-size:12px}
+ .shop-featured-item{flex-basis:185px;padding:7px;gap:7px}
+ .shop-featured-item img,.shop-featured-placeholder{width:43px;height:43px}
+}
+.shop-catalog > .container > .flex h2,.shop-catalog > .container > .text-center h3,.shop-catalog > .container > .text-center p{color:#e2e8f0}
+.shop-catalog > .container > .text-center{color:#cbd5e1}
+.shop-catalog > div > .mb-8 > .flex h2,.shop-catalog > div > .mb-8 > .text-center p{color:#e2e8f0}
+.shop-catalog > .max-w-7xl > .bg-white{color:#1e293b}
+@media(max-width:380px){
+ .shop-stat strong{font-size:14px}
+ .shop-stat span{font-size:9px}
+ .shop-actions button{font-size:11px}
+}
+.shop-identity h1{font-family:system-ui,-apple-system,sans-serif;letter-spacing:-.025em}
+.shop-catalog > .container h2,.shop-catalog > .container > .text-center h3,.shop-catalog > div > .mb-8 > .flex h2{color:#e2e8f0}
+.shop-catalog > .container > .text-center p{color:#b8c6d7}
+@media(max-width:340px){
+ .shop-actions{flex-wrap:wrap}
+ .shop-actions button{min-width:130px}
+}

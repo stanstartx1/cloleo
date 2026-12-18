@@ -4789,6 +4789,8 @@ async def public_revendeur_shop(shop_slug: str, page: int = 1):
             "description": shop_user.get("shop_description"),
 
             "profile_photo": shop_user.get("profile_photo"),
+            "shop_cover_photo": shop_user.get("shop_cover_photo"),
+            "business_type": shop_user.get("business_type"),
 
             "location": shop_user.get("location") or shop_user.get("city"),
 
@@ -4843,6 +4845,8 @@ async def public_vendor_shop(seller_id: str, page: int = 1, limit: int = 12):
             "description": shop_user.get("shop_description"),
 
             "profile_photo": shop_user.get("profile_photo"),
+            "shop_cover_photo": shop_user.get("shop_cover_photo"),
+            "business_type": shop_user.get("business_type"),
 
             "location": shop_user.get("location") or shop_user.get("city"),
 
