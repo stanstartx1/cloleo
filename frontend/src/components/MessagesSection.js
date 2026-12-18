@@ -1,3 +1,4 @@
+import { isOwnMessage } from '../utils/messageOwnership';
 ﻿import MediaImg from '../components/MediaImg';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
@@ -871,18 +872,17 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
                           </span>
                         </div>
                         {dateMessages.map((message) => {
-                          const isSeller = message.sender_type === 'seller';
-                          const isOwn = message.sender_id === user?.id;
+                          const isOwn = isOwnMessage(message, user?.id);
                           return (
                             <div
                               key={message.id}
-                              className={`flex mb-3 items-end gap-1 ${isSeller ? 'justify-end' : 'justify-start'}`}
+                              className={`flex mb-3 items-end gap-1 ${isOwn ? 'justify-end' : 'justify-start'}`}
                             >
                             {/* Message Actions Menu */}
                             <div className="relative message-menu-container">
                               <button
                                 onClick={() => setShowMessageMenu(showMessageMenu === message.id ? null : message.id)}
-                                className={`p-1.5 rounded-full hover:bg-gray-100 transition-colors ${isSeller ? 'text-purple-200 hover:text-white' : 'text-gray-400 hover:text-gray-600'}`}
+                                className={`p-1.5 rounded-full hover:bg-gray-100 transition-colors ${isOwn ? 'text-purple-200 hover:text-white' : 'text-gray-400 hover:text-gray-600'}`}
                               >
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                   <circle cx="12" cy="12" r="1" />
@@ -892,7 +892,7 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
                               </button>
                               
                               {showMessageMenu === message.id && (
-                                <div className={`absolute ${isSeller ? 'right-0' : 'left-0'} mt-1 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-10 min-w-[150px]`}>
+                                <div className={`absolute ${isOwn ? 'right-0' : 'left-0'} mt-1 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-10 min-w-[150px]`}>
                                   {isOwn && (
                                     <>
                                       <button
@@ -938,10 +938,10 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
                                 </div>
                               )}
                             </div>
-                            <div className={`max-w-[80%] ${isSeller ? '' : ''}`}>
+                            <div className="max-w-[80%]">
                               <div
                                 className={`px-4 py-2 rounded-2xl ${
-                                  isSeller
+                                  isOwn
                                     ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-br-md'
                                     : 'bg-white text-gray-800 shadow-sm rounded-bl-md'
                                 }`}
@@ -1005,10 +1005,10 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
                                   </div>
                                 )}
                               </div>
-                              <div className={`flex items-center gap-1 mt-1 ${isSeller ? 'justify-end' : ''}`}>
+                              <div className={`flex items-center gap-1 mt-1 ${isOwn ? 'justify-end' : ''}`}>
                                 <Clock className="w-3 h-3 text-gray-400" />
                                 <span className="text-xs text-gray-400">{formatTime(message.created_at)}</span>
-                                {isSeller && (
+                                {isOwn && (
                                   message.is_read 
                                     ? <CheckCheck className="w-3 h-3 text-blue-500" />
                                     : <Check className="w-3 h-3 text-gray-400" />

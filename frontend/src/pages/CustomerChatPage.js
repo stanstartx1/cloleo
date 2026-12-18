@@ -1,3 +1,4 @@
+import { isOwnMessage } from '../utils/messageOwnership';
 ﻿import MediaImg from '../components/MediaImg';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -788,7 +789,7 @@ const CustomerChatPage = () => {
                           </span>
                         </div>
                         {dateMessages.map((message) => {
-                          const isOwn = message.sender_id === user?.id;
+                          const isOwn = isOwnMessage(message, user?.id);
                           return (
                           <div
                             key={message.id}

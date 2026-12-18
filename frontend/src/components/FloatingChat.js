@@ -1,3 +1,4 @@
+import { isOwnMessage } from '../utils/messageOwnership';
 ﻿import MediaImg from '../components/MediaImg';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
@@ -949,18 +950,17 @@ const FloatingChat = () => {
             ) : (
               <>
                 {messages.map((m) => {
-                  const isOwn = m.sender_id === user?.id;
-                  const isCustomerBubble = m.sender_type === "customer";
+                  const isOwn = isOwnMessage(m, user?.id);
                   return (
                     <div
                       key={m.id}
                       className={`flex items-end gap-1 max-w-[85%] ${
-                        isCustomerBubble ? "ml-0" : "ml-auto flex-row-reverse"
+                        isOwn ? "ml-auto flex-row-reverse" : "ml-0"
                       }`}
                     >
                       <div
                         className={`px-3 py-2 rounded-xl text-xs ${
-                          isCustomerBubble ? "bg-slate-100 text-slate-800" : "bg-fuchsia-600 text-white"
+                          isOwn ? "bg-fuchsia-600 text-white" : "bg-slate-100 text-slate-800"
                         }`}
                       >
                         {(m.media_type || m.message_type) === 'image' && (
@@ -1008,9 +1008,9 @@ const FloatingChat = () => {
                           messageId={m.id}
                           onDeleted={handleMessageDeleted}
                           className={
-                            isCustomerBubble
-                              ? "text-slate-400 hover:text-red-500"
-                              : "text-fuchsia-200 hover:text-white"
+                            isOwn
+                              ? "text-fuchsia-200 hover:text-white"
+                              : "text-slate-400 hover:text-red-500"
                           }
                           disabled={String(m.id).startsWith("temp-")}
                         />

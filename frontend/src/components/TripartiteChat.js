@@ -1,3 +1,4 @@
+import { isOwnMessage } from '../utils/messageOwnership';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   Send, Phone, MapPin, User, Truck, Store, 
@@ -702,7 +703,7 @@ const TripartiteChat = ({ orderId, recipientType, recipientId, recipientName, is
             ) : (
               <div className="space-y-4">
                 {messages.map((message, index) => {
-                  const isOwn = message.sender_id === user.id;
+                  const isOwn = isOwnMessage(message, user?.id);
                   const isSystemMessage = message.sender_role === 'system' || message.sender_name === 'Cloleo';
                   
                   // Special styling for system messages from Cloleo
