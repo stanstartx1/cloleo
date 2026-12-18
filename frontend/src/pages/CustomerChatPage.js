@@ -11,7 +11,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
-import { Skeleton } from '../components/ui/skeleton';
+import { useChat } from '../components/FloatingChat';
 import { toast } from 'sonner';
 import ChatMessageDeleteButton from '../components/ChatMessageDeleteButton';
 
@@ -106,15 +106,18 @@ const CustomAudioPlayer = ({ audioUrl, duration }) => {
 const CustomerChatPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { user, token, isAuthenticated, logout } = useAuth();
+  const { user, token, isAuthenticated, logout, loading: authLoading } = useAuth();
   
-  const [conversations, setConversations] = useState([]);
+  const { conversations: cachedConversations, refreshConversations } = useChat();
+  const [conversations, setConversations] = useState(() => cachedConversations.filter(c =>
+    user?.id && (c.customer_id === user.id || c.seller_id === user.id)));
+
   const conversationsRef = useRef(conversations);
   useEffect(() => { conversationsRef.current = conversations; }, [conversations]);
   const [selectedConversation, setSelectedConversation] = useState(null);
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => cachedConversations.length === 0);
   const [sending, setSending] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [showMediaMenu, setShowMediaMenu] = useState(false);
@@ -138,28 +141,19 @@ const CustomerChatPage = () => {
   const typingTimeoutRef = useRef(null);
   const discardRecordingRef = useRef(false);
 
-  // Fetch all conversations
+  // Share the request with the navigation and support panel.
   const fetchConversations = useCallback(async () => {
     if (!token) return;
-    
     try {
-      const response = await axios.get(`${API}/conversations`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      const list = Array.isArray(response.data) ? response.data : (response.data?.conversations || []);
-      setConversations(list);
-    } catch (error) {
-      console.error('Error fetching conversations:', error);
-      // Don't show error for 401 - user might not be authenticated
-      if (error.response?.status !== 401) {
-        console.error('Non-401 error fetching conversations:', error);
-      }
+      const list = await refreshConversations();
+      if (list) setConversations(list);
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, refreshConversations]);
 
   useEffect(() => {
+    if (authLoading) return;
     if (!isAuthenticated) {
       navigate('/connexion');
       return;
@@ -168,11 +162,11 @@ const CustomerChatPage = () => {
     // Disabled polling to prevent message flickering
     // const interval = setInterval(fetchConversations, 60000); // 60s
     // return () => clearInterval(interval);
-  }, [isAuthenticated, navigate, fetchConversations]);
+  }, [authLoading, isAuthenticated, navigate, fetchConversations]);
 
   // Scroll to top on page load and conversation change
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }, [selectedConversation]);
 
   const loadMessages = useCallback(async (conversationId, forceReload = false) => {
@@ -744,31 +738,21 @@ const CustomerChatPage = () => {
     }
   }, [searchParams, conversations, loadMessages]);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-gray-50 pt-20">
-        <div className="container mx-auto px-4 py-8">
-          <Skeleton className="h-[600px] rounded-2xl" />
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="min-h-screen home-premium-gradient pt-20" data-testid="customer-chat-page">
-      <div className="container mx-auto px-4 py-6">
-        <div className="premium-panel-soft rounded-2xl shadow-lg border border-gray-200 overflow-hidden" style={{ height: 'calc(100vh - 180px)', minHeight: '500px', maxHeight: '800px' }}>
+    <div className="chat-page home-premium-gradient" data-testid="customer-chat-page">
+      <div className="chat-page-container container mx-auto px-4 py-6">
+        <div className="chat-page-panel premium-panel-soft rounded-2xl shadow-lg border border-gray-200 overflow-hidden">
           <div className="flex h-full">
             
             {/* Conversations List */}
             <div className={`min-h-0 w-full md:w-80 lg:w-96 ${selectedConversation ? 'hidden md:block' : 'block'}`}>
-              <ConversationList conversations={conversations} userId={user?.id} activeId={selectedConversation?.id}
+              <ConversationList loading={loading || authLoading} conversations={conversations} userId={user?.id} activeId={selectedConversation?.id}
                 onSelect={c => { setSelectedConversation(c); loadMessages(c.id, true); }} onDelete={handleDeleteConversation}
                 headerAction={<button type="button" onClick={handleLogout} className="rounded-lg p-2 text-slate-300 hover:bg-white/10" aria-label="Déconnexion"><LogOut className="h-4 w-4" /></button>} />
             </div>
 
             {/* Chat Area (Right Panel) */}
-            <div className={`flex-1 flex flex-col ${selectedConversation ? 'flex' : 'hidden md:flex'}`}>
+            <div className={`min-h-0 min-w-0 flex-1 flex flex-col ${selectedConversation ? 'flex' : 'hidden md:flex'}`}>
               {selectedConversation ? (
                 <>
                   {/* Chat Header */}
@@ -780,7 +764,7 @@ const CustomerChatPage = () => {
               <ConversationActivity typingUsers={typingUsers} recordingUsers={recordingUsers} />
 
                   {/* Messages */}
-                  <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50">
+                  <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50">
                     {Object.entries(groupedMessages).map(([date, dateMessages]) => (
                       <div key={date}>
                         <div className="flex items-center justify-center my-4">

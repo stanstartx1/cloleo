@@ -228,6 +228,16 @@ const PublicLayout = ({ children }) => (
   </div>
 );
 
+// Keep the messaging workspace between the mobile navigation bars.
+const ChatLayout = ({ children }) => (
+  <div className="chat-layout flex flex-col">
+    <Navbar />
+    <div className="hidden md:block"><MegaMenu /></div>
+    <main className="chat-layout-main flex-1">{children}</main>
+    <div className="chat-layout-footer"><Footer /></div>
+  </div>
+);
+
 // Dashboard Layout (no Navbar/Footer - for dashboards with their own sidebar)
 const StandaloneDashboardLayout = ({ children }) => (
   <div className="min-h-screen pb-mobile-nav">
@@ -406,7 +416,7 @@ const AppRoutes = () => {
       <Route path="/vendeur-boutique/:sellerId" element={<PublicLayout><VendorShopPage /></PublicLayout>} />
 
       {/* Customer Chat Route */}
-      <Route path="/mes-messages" element={<PublicLayout><CustomerChatPage /></PublicLayout>} />
+      <Route path="/mes-messages" element={<ChatLayout><CustomerChatPage /></ChatLayout>} />
       <Route path="/offre/:offerToken" element={
         <ProtectedRoute>
           <PublicLayout><OfferPage /></PublicLayout>

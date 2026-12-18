@@ -37,7 +37,7 @@ const MobileBottomNav = () => {
   ];
 
   return (
-    <nav className="fixed bottom-0 inset-x-0 z-50 border-t border-slate-100 bg-white/95 backdrop-blur-md lg:hidden shadow-lg">
+    <nav className="mobile-bottom-nav fixed bottom-0 inset-x-0 z-50 border-t border-slate-100 bg-white/95 backdrop-blur-md lg:hidden shadow-lg">
       <div className="mx-auto max-w-xl px-2 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <ul className="grid grid-cols-5 gap-0.5">
           {items.map((item) => {

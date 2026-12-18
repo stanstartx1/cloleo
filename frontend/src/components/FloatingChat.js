@@ -103,6 +103,11 @@ export const ChatProvider = ({ children }) => {
   const { token, user } = useAuth();
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
+  const [supportOpening, setSupportOpening] = useState(false);
+  const supportRequest = useRef(0);
+  const conversationsRequest = useRef(null);
+  const currentToken = useRef(token);
+  currentToken.current = token;
   const [conversations, setConversations] = useState([]);
   const [activeConversationId, setActiveConversationId] = useState(null);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -137,6 +142,8 @@ export const ChatProvider = ({ children }) => {
 
   const openConversation = useCallback((conversationId, conversation = null) => {
     if (!conversationId) return;
+    supportRequest.current += 1;
+    setSupportOpening(false);
     if (conversation) setConversations(prev => [conversation, ...prev.filter(c => c.id !== conversationId)]);
     setIsOpen(true);
     setActiveConversationId(conversationId);
@@ -166,55 +173,86 @@ export const ChatProvider = ({ children }) => {
     return null;
   }, [token]);
 
-  const openChat = useCallback(() => { setActiveConversationId(null); setIsOpen(true); }, []);
-  const closeChat = useCallback(() => setIsOpen(false), []);
+  const openChat = useCallback(() => {
+    supportRequest.current += 1;
+    setSupportOpening(false);
+    setActiveConversationId(null);
+    setIsOpen(true);
+  }, []);
+  const closeChat = useCallback(() => {
+    supportRequest.current += 1;
+    setSupportOpening(false);
+    setIsOpen(false);
+  }, []);
 
   const openSupport = useCallback(async () => {
     if (!token) { navigate('/support'); return; }
     if (user?.role === 'admin' || user?.role === 'super_admin') {
-      setIsOpen(false);
+      closeChat();
       navigate('/mes-messages');
       return;
     }
+    const cached = conversations.find(c => c.kind === 'support' && c.customer_id === user?.id);
+    if (cached) {
+      openConversation(cached.id, cached);
+      return;
+    }
+    const requestId = ++supportRequest.current;
+    setActiveConversationId(null);
+    setSupportOpening(true);
+    setIsOpen(true);
     try {
       const { data } = await axios.post(`${API}/conversations/support`, {}, {
         headers: { Authorization: `Bearer ${token}` }
       });
+      if (requestId !== supportRequest.current) return;
       openConversation(data.id, { ...data, other_party_name: 'Support Cloléo' });
     } catch (error) {
+      if (requestId !== supportRequest.current) return;
+      setIsOpen(false);
       toast.error(error.response?.data?.detail || 'Impossible d’ouvrir le support');
+    } finally {
+      if (requestId === supportRequest.current) setSupportOpening(false);
     }
-  }, [token, user?.role, navigate, openConversation]);
+  }, [token, user?.role, user?.id, conversations, navigate, openConversation, closeChat]);
 
   const fetchConversations = useCallback(async () => {
-    if (!token || authError) return;
-    try {
-      const response = await axios.get(`${API}/conversations`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      const list = Array.isArray(response.data) ? response.data : (response.data?.conversations || []);
-      setConversations(prev => [...list, ...prev.filter(c => c.order_id && !list.some(item => item.id === c.id))]);
-      
-      // Calculate total unread count
-      const totalUnread = list.reduce((sum, conv) => {
-        return sum + (Number(conv.unread_count) || 0);
-      }, 0);
-      setUnreadCount(totalUnread);
-      
-    } catch (error) {
-      console.error("Error loading conversations:", error);
-      // Stop retrying on 401 errors - token expired
-      if (error.response?.status === 401) {
-        console.warn('📱 [FLOATING CHAT] Token expired, stopping conversation fetch');
-        setAuthError(true);
-        return;
+    if (!token || authError) return null;
+    if (conversationsRequest.current?.token === token) return conversationsRequest.current.promise;
+    const promise = (async () => {
+      try {
+        const response = await axios.get(`${API}/conversations`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (currentToken.current !== token) return null;
+        const list = Array.isArray(response.data) ? response.data : (response.data?.conversations || []);
+        setConversations(prev => [...list, ...prev.filter(c => c.order_id && !list.some(item => item.id === c.id))]);
+        setUnreadCount(list.reduce((sum, c) => sum + (Number(c.unread_count) || 0), 0));
+        return list;
+      } catch (error) {
+        if (currentToken.current !== token) return null;
+        if (error.response?.status === 401) setAuthError(true);
+        else console.error('Error loading conversations:', error);
+        return null;
       }
-      // Don't show error toast for 401 errors - user might not be logged in
-      if (error.response?.status !== 401) {
-        console.error("Non-401 error loading conversations:", error);
-      }
+    })();
+    conversationsRequest.current = { token, promise };
+    try { return await promise; }
+    finally {
+      if (conversationsRequest.current?.promise === promise) conversationsRequest.current = null;
     }
   }, [token, authError]);
+
+  useEffect(() => {
+    setConversations([]);
+    setUnreadCount(0);
+    setAuthError(false);
+    closeChat();
+  }, [token, closeChat]);
+
+  useEffect(() => {
+    if (token) fetchConversations();
+  }, [token, fetchConversations]);
 
   // Fetch delivery conversation for specific order
   const fetchOrderConversation = useCallback(async (orderId) => {
@@ -246,9 +284,9 @@ export const ChatProvider = ({ children }) => {
   }, [token]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || supportOpening) return;
     fetchConversations();
-  }, [isOpen, fetchConversations]);
+  }, [isOpen, supportOpening, fetchConversations]);
 
   // Global WebSocket connection for receiving messages even when chat is closed
   useEffect(() => {
@@ -375,6 +413,7 @@ export const ChatProvider = ({ children }) => {
   const value = useMemo(
     () => ({
       isOpen,
+      supportOpening,
       conversations,
       activeConversationId,
       unreadCount,
@@ -390,7 +429,7 @@ export const ChatProvider = ({ children }) => {
       setConversations,
       setActiveConversationId,
     }),
-    [isOpen, conversations, activeConversationId, unreadCount, orderConversationId, startConversation, openConversation, openOrderConversation, openChat, openSupport, closeChat, fetchConversations, fetchOrderConversation]
+    [isOpen, supportOpening, conversations, activeConversationId, unreadCount, orderConversationId, startConversation, openConversation, openOrderConversation, openChat, openSupport, closeChat, fetchConversations, fetchOrderConversation]
   );
 
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
@@ -422,7 +461,7 @@ export const useChat = () => {
 
 const FloatingChat = () => {
   const { user, token, isAuthenticated } = useAuth();
-  const { isOpen, closeChat, conversations, activeConversationId, openConversation, openSupport, refreshConversations, setActiveConversationId, unreadCount, orderConversationId } = useChat();
+  const { isOpen, supportOpening, closeChat, conversations, activeConversationId, openConversation, openSupport, refreshConversations, setActiveConversationId, unreadCount, orderConversationId } = useChat();
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState("");
   const [loadingMessages, setLoadingMessages] = useState(false);
@@ -907,7 +946,17 @@ const FloatingChat = () => {
       </div>}
 
       <div className="flex min-h-0 flex-1 flex-col">
-        {!activeConversationId ? (
+        {supportOpening ? (
+          <div className="flex h-full flex-col bg-[#111c2d] text-slate-100">
+            <div className="flex items-center justify-between border-b border-slate-700 p-4">
+              <span className="font-semibold">Support Cloléo</span>
+              <button type="button" onClick={closeChat} aria-label="Fermer le support"><X className="h-5 w-5" /></button>
+            </div>
+            <div role="status" className="flex flex-1 items-center justify-center gap-2 text-sm text-slate-300">
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-500 border-t-orange-400" /> Ouverture du support…
+            </div>
+          </div>
+        ) : !activeConversationId ? (
           <ConversationList conversations={conversations} userId={user?.id} onSelect={c => openConversation(c.id)} onDelete={handleDeleteConversation}
             headerAction={<button type="button" onClick={closeChat} className="rounded-lg p-2 text-slate-300 hover:bg-white/10" aria-label="Fermer la messagerie"><X className="h-5 w-5" /></button>} />
         ) : (
