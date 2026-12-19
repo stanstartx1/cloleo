@@ -58,7 +58,7 @@ export function ConversationList({ conversations = [], userId, activeId, onSelec
           ))}
         </div>
       </div>
-      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-y-contain p-3">
         {loading && conversations.length === 0 && <div role="status" className="space-y-3 p-3 text-sm text-slate-300"><p>Chargement des conversations…</p>{[1, 2, 3].map(i => <div key={i} className="h-16 animate-pulse rounded-xl bg-slate-700/50" />)}</div>}
         {!loading && filtered.length === 0 && <div className="py-10 text-center text-sm text-slate-400"><MessageCircle className="mx-auto mb-2 h-8 w-8" />Aucune conversation</div>}
         {filtered.map(c => {

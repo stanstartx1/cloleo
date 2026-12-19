@@ -1,8 +1,9 @@
+import { scrollChatToBottom } from '../utils/chatScroll';
 import ChatParticipantAvatar from './ChatParticipantAvatar';
 import { publishProfilePhoto, publishConversationPhotos } from '../utils/profilePhotos';
 import { isOwnMessage } from '../utils/messageOwnership';
 import ChatImagePreview from './ChatImagePreview';
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import DraggableSupportButton from "./DraggableSupportButton";
 import { MessageCircle, Send, X, Mic, Paperclip, Image as ImageIcon, FileText, Upload, Radio, Play, Pause } from "lucide-react";
@@ -105,6 +106,10 @@ const CustomAudioPlayer = ({ audioUrl, duration }) => {
 export const ChatProvider = ({ children }) => {
   const { token, user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const routeKey = useRef(location.key);
+  routeKey.current = location.key;
+  const previousRoute = useRef(location.key);
   const [isOpen, setIsOpen] = useState(false);
   const [supportOpening, setSupportOpening] = useState(false);
   const supportRequest = useRef(0);
@@ -187,6 +192,59 @@ export const ChatProvider = ({ children }) => {
     setSupportOpening(false);
     setIsOpen(false);
   }, []);
+
+  // Navigation always dismisses the floating panel, including browser back/forward.
+  useLayoutEffect(() => {
+    if (previousRoute.current !== location.key) {
+      previousRoute.current = location.key;
+      closeChat();
+    }
+  }, [location.key, closeChat]);
+
+  // On phones the panel owns the viewport. Preserve the page's scroll position
+  // when dismissing it, without restoring an old position after navigation.
+  useLayoutEffect(() => {
+    if (!isOpen || !window.matchMedia) return;
+    const media = window.matchMedia('(max-width: 1023px)');
+    let unlock;
+    const sync = () => {
+      if (!media.matches) {
+        unlock?.();
+        unlock = null;
+        return;
+      }
+      if (unlock) return;
+      const body = document.body;
+      const openedOn = routeKey.current;
+      const y = window.scrollY;
+      const previous = {
+        position: body.style.position, top: body.style.top, left: body.style.left,
+        right: body.style.right, width: body.style.width, overflow: body.style.overflow
+      };
+      Object.assign(body.style, {
+        position: 'fixed', top: `-${y}px`, left: '0', right: '0', width: '100%', overflow: 'hidden'
+      });
+      unlock = () => {
+        Object.assign(body.style, previous);
+        if (routeKey.current === openedOn) window.scrollTo(0, y);
+      };
+    };
+    sync();
+    media.addEventListener('change', sync);
+    return () => {
+      media.removeEventListener('change', sync);
+      unlock?.();
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = event => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('dialog[open]')) closeChat();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, closeChat]);
 
   const openSupport = useCallback(async () => {
     if (!token) { navigate('/support'); return; }
@@ -585,7 +643,7 @@ const FloatingChat = () => {
   }, [isOpen, activeConversationId, isRealtimeConnected, loadMessages, refreshConversations]);
 
   useEffect(() => {
-    listEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    scrollChatToBottom(listEndRef.current);
   }, [messages]);
 
   const handleMessageDeleted = useCallback((messageId) => {
@@ -939,7 +997,7 @@ const FloatingChat = () => {
   }
 
   return (
-    <div className="fixed inset-x-0 top-0 bottom-[4.5rem] z-[90] flex flex-col overflow-hidden bg-white shadow-2xl md:inset-auto md:bottom-4 md:right-4 md:h-[75vh] md:max-h-[620px] md:w-[420px] md:rounded-2xl md:border md:border-slate-200">
+    <div className="floating-chat-panel fixed inset-x-0 top-0 bottom-[4.5rem] z-[90] flex flex-col overflow-hidden bg-white shadow-2xl lg:inset-auto lg:bottom-4 lg:right-4 lg:h-[75vh] lg:max-h-[620px] lg:w-[420px] lg:rounded-2xl lg:border lg:border-slate-200">
       {activeConversationId && <div className="h-12 shrink-0 bg-[#111c2d] text-white flex items-center justify-between px-4">
         <div className="flex items-center gap-2 font-semibold">
           <MessageCircle className="w-4 h-4" />
@@ -973,7 +1031,7 @@ const FloatingChat = () => {
           </div>
           <ConversationProduct conversation={activeConversation} userId={user?.id} onNavigate={closeChat} />
               <ConversationActivity typingUsers={typingUsers} recordingUsers={recordingUsers} />
-          <div className="flex-1 overflow-y-auto p-3 space-y-2 bg-white">
+          <div data-chat-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-3 space-y-2 bg-white">
             {loadingMessages ? (
               <p className="text-xs text-slate-500">Chargement...</p>
             ) : messages.length === 0 ? (

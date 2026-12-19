@@ -1,3 +1,4 @@
+import { scrollChatToBottom } from '../utils/chatScroll';
 import { publishConversationPhotos } from '../utils/profilePhotos';
 import ChatParticipantAvatar from './ChatParticipantAvatar';
 import { isOwnMessage } from '../utils/messageOwnership';
@@ -157,7 +158,7 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
 
   // Scroll to bottom
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    scrollChatToBottom(messagesEndRef.current);
   };
 
   useEffect(() => {
@@ -858,7 +859,7 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
               <ConversationActivity typingUsers={typingUsers} recordingUsers={recordingUsers} />
 
               {/* Messages */}
-              <div className="flex-1 overflow-y-auto p-4 bg-gray-50 space-y-4">
+              <div data-chat-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 bg-gray-50 space-y-4">
                 {loadingMessages ? (
                   <div className="flex items-center justify-center h-full">
                     <Loader2 className="w-6 h-6 animate-spin text-purple-600" />

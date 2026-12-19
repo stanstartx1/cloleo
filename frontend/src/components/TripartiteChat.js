@@ -1,3 +1,4 @@
+import { scrollChatToBottom } from '../utils/chatScroll';
 import { isOwnMessage } from '../utils/messageOwnership';
 import ChatImagePreview from './ChatImagePreview';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -508,7 +509,7 @@ const TripartiteChat = ({ orderId, recipientType, recipientId, recipientName, is
 
   // Scroll to bottom when new messages arrive
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    scrollChatToBottom(messagesEndRef.current);
   };
 
   useEffect(() => {
@@ -687,7 +688,7 @@ const TripartiteChat = ({ orderId, recipientType, recipientId, recipientName, is
       {!isMinimized && (
         <>
           {/* Messages Area */}
-          <ScrollArea className="flex-1 p-4 h-[calc(600px-140px)]">
+          <ScrollArea className="chat-scroll-area flex-1 p-4 h-[calc(600px-140px)]">
             {loading ? (
               <div className="flex items-center justify-center h-full">
                 <div className="text-center text-slate-500">

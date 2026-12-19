@@ -1,3 +1,4 @@
+import { scrollChatToBottom } from '../utils/chatScroll';
 import { publishConversationPhotos } from '../utils/profilePhotos';
 import ChatParticipantAvatar from '../components/ChatParticipantAvatar';
 import { isOwnMessage } from '../utils/messageOwnership';
@@ -166,11 +167,6 @@ const CustomerChatPage = () => {
     // return () => clearInterval(interval);
   }, [authLoading, isAuthenticated, navigate, fetchConversations]);
 
-  // Scroll to top on page load and conversation change
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [selectedConversation]);
-
   const loadMessages = useCallback(async (conversationId, forceReload = false) => {
     try {
       const response = await axios.get(`${API}/conversations/${conversationId}`, {
@@ -226,7 +222,7 @@ const CustomerChatPage = () => {
 
   // Scroll to bottom
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    scrollChatToBottom(messagesEndRef.current);
   };
 
   useEffect(() => {
@@ -767,7 +763,7 @@ const CustomerChatPage = () => {
               <ConversationActivity typingUsers={typingUsers} recordingUsers={recordingUsers} />
 
                   {/* Messages */}
-                  <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50">
+                  <div data-chat-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 space-y-4 bg-gray-50">
                     {Object.entries(groupedMessages).map(([date, dateMessages]) => (
                       <div key={date}>
                         <div className="flex items-center justify-center my-4">
