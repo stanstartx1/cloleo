@@ -1,5 +1,9 @@
 name: Deploy to VPS
 
+concurrency:
+  group: cloleo-production-deploy
+  cancel-in-progress: false
+
 on:
   push:
     branches: [ main ]
