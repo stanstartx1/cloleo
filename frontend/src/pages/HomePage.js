@@ -1,4 +1,5 @@
-﻿import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+﻿import './HomePage.css';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { Sparkles } from 'lucide-react';
@@ -177,7 +178,7 @@ const HomePage = () => {
   const activeAdStrips = adStrips.filter(s => s.enabled !== false);
 
   return (
-    <div className="min-h-screen overflow-hidden bg-transparent" data-testid="home-page">
+    <div className="home-compact min-h-screen overflow-hidden bg-transparent" data-testid="home-page">
       <FloatingBadges />
       <PromoBanner />
 
@@ -231,7 +232,7 @@ const HomePage = () => {
       <div className="w-full bg-white">
         <div className="site-container py-4">
           {loading ? (
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
               {[...Array(18)].map((_, i) => (
                 <div key={i} className="bg-white p-2">
                   <Skeleton className="aspect-square rounded-xl" />
@@ -246,7 +247,7 @@ const HomePage = () => {
               <p className="font-semibold">{t('commerce.noResults')}</p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
               {displayedNewProducts.map(p => <ProductCard key={p.id} product={p} />)}
             </div>
           )}

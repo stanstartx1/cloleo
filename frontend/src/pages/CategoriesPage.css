@@ -1,0 +1,51 @@
+.categories-page { min-height: 65vh; background: #fff; }
+.categories-container { width: min(100%, 1240px); margin: 0 auto; padding-left: 16px; padding-right: 16px; }
+.categories-heading { background: linear-gradient(120deg, #0f172a, #312318 55%, #0f172a); color: white; padding: 18px 0 23px; }
+.categories-breadcrumb { display: flex; align-items: center; gap: 8px; color: #cbd5e1; font-size: 12px; margin-bottom: 13px; }
+.categories-breadcrumb a:hover { text-decoration: underline; }
+.categories-breadcrumb span:last-child { color: #fcd34d; font-weight: 600; }
+.categories-heading-row { display: flex; align-items: center; gap: 12px; }
+.categories-heading-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 13px; background: linear-gradient(135deg,#f97316,#f59e0b); color: white; flex-shrink: 0; }
+.categories-heading h1 { font-family: system-ui, sans-serif; font-size: clamp(23px, 3.4vw, 38px); line-height: 1.15; font-weight: 750; letter-spacing: -.035em; }
+.categories-heading p { color: #cbd5e1; font-size: 13px; margin-top: 4px; }
+.categories-content { padding-top: 18px; padding-bottom: 24px; }
+.category-tile-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: start; gap: 12px; }
+.category-tile { min-width: 0; border: 1px solid #e2e8f0; border-radius: 15px; background: white; box-shadow: 0 3px 10px #0f172a0a; overflow: hidden; }
+.category-tile-link { display: flex; gap: 12px; align-items: center; padding: 10px; color: #334155; }
+.category-tile-image { width: 82px; height: 72px; flex-shrink: 0; display: grid; place-items: center; overflow: hidden; border-radius: 10px; color: #ea580c; background: linear-gradient(135deg,#ffedd5,#fef3c7); }
+.category-tile-image img { width: 100%; height: 100%; object-fit: cover; transition: transform .2s ease; }
+.category-tile-copy { min-width: 0; flex: 1; }
+.category-tile-copy strong { display: block; font-size: 16px; line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }
+.category-tile-description { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; line-height: 1.35; color: #64748b; margin-top: 3px; }
+.category-tile-arrow { color: #f97316; flex-shrink: 0; }
+.category-tile-link:hover strong { color: #ea580c; }
+.category-tile-link:hover img { transform: scale(1.04); }
+.category-toggle { display: flex; align-items: center; gap: 5px; margin: 0 10px 9px; padding: 4px 7px; border-radius: 7px; background: #fff7ed; color: #c2410c; font-size: 12px; font-weight: 600; }
+.category-toggle svg:last-child { transition: transform .2s; }
+.category-chevron-open { transform: rotate(180deg); }
+.category-children { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 10px 10px; }
+.category-children a { display: inline-flex; align-items: center; gap: 3px; padding: 5px 7px; border: 1px solid #e2e8f0; border-radius: 7px; color: #475569; font-size: 12px; }
+.category-tile a:focus-visible, .category-toggle:focus-visible { outline: 2px solid #f97316; outline-offset: -2px; }
+.category-skeleton { display: flex; align-items: center; gap: 12px; padding: 10px; border: 1px solid #e2e8f0; border-radius: 15px; }
+.category-skeleton span { background: #e2e8f0; border-radius: 9px; animation: category-pulse 1s ease-in-out infinite alternate; }
+.category-skeleton span:first-child { width: 82px; height: 72px; }
+.category-skeleton span:last-child { width: 45%; height: 16px; }
+@keyframes category-pulse { to { opacity: .5; } }
+.categories-empty { padding: 20px 0; color: #64748b; }
+.categories-empty button { color: #ea580c; font-weight: 600; text-decoration: underline; }
+@media (max-width: 1023px) { .category-tile-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; } }
+@media (max-width: 639px) {
+  .categories-container { padding-left: 10px; padding-right: 10px; }
+  .categories-heading { padding: 12px 0 15px; }
+  .categories-breadcrumb { margin-bottom: 9px; }
+  .categories-content { padding-top: 10px; padding-bottom: 14px; }
+  .category-tile-grid { grid-template-columns: minmax(0,1fr); gap: 7px; }
+  .category-tile-link { padding: 8px; gap: 9px; }
+  .category-tile-image { width: 66px; height: 56px; }
+  .category-tile-copy strong { font-size: 15px; }
+  .category-toggle { margin: 0 8px 7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .category-skeleton span { animation: none; }
+  .category-tile-image img, .category-toggle svg:last-child { transition: none; }
+}

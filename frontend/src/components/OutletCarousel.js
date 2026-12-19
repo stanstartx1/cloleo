@@ -2,9 +2,6 @@ import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { toAbsoluteMediaUrl } from '../utils/media';
 
-const CARD_WIDTH = 210;
-const CARD_GAP = 12;
-
 const CONDITIONS = [
   { key: 'all',          label: 'Tous' },
   { key: 'neuf',         label: 'Neuf' },
@@ -26,7 +23,7 @@ const OutletCard = ({ product }) => {
   const image = product.images?.[0] || product.main_image || product.image || null;
   const imageUrl = image ? toAbsoluteMediaUrl(image) : null;
 
-  const price = product.price ? Number(product.price) : null;
+  const price = Number(product.promo_price_fcfa || product.price_fcfa || product.price) || null;
   const oldPrice = product.original_price || product.compare_price
     || product.old_price || product.price_before || null;
   const oldPriceNum = oldPrice ? Number(oldPrice) : null;
@@ -46,7 +43,7 @@ const OutletCard = ({ product }) => {
         borderRadius: '12px',
         border: '1px solid #e8e8e8',
         overflow: 'hidden',
-        width: `${CARD_WIDTH}px`, minWidth: `${CARD_WIDTH}px`,
+        width: 'clamp(140px, 38vw, 190px)', minWidth: 'clamp(140px, 38vw, 190px)',
         textDecoration: 'none', color: 'inherit', flexShrink: 0,
         transition: 'box-shadow 0.2s, transform 0.2s',
         position: 'relative',
@@ -101,9 +98,9 @@ const OutletCard = ({ product }) => {
 
       {/* Image */}
       <div style={{
-        width: '100%', height: '180px',
+        width: '100%', height: '125px',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        backgroundColor: '#fff', padding: '32px 16px 12px',
+        backgroundColor: '#fff', padding: '12px 10px 6px',
         flexShrink: 0,
       }}>
         {imageUrl ? (
@@ -117,7 +114,7 @@ const OutletCard = ({ product }) => {
 
       {/* Infos */}
       <div style={{
-        padding: '10px 14px 16px',
+        padding: '7px 9px 9px',
         borderTop: '1px solid #f0f0f0',
         display: 'flex', flexDirection: 'column', gap: '5px',
       }}>
@@ -125,7 +122,7 @@ const OutletCard = ({ product }) => {
           margin: 0, fontSize: '13px', color: '#222', fontWeight: 400,
           lineHeight: 1.4, display: '-webkit-box',
           WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
-          minHeight: '36px',
+          minHeight: '0',
         }}>
           {product.name}
         </p>
@@ -150,8 +147,7 @@ const OutletCard = ({ product }) => {
 /* ─── Composant principal ───────────────────────────────────────────────────── */
 const OutletCarousel = ({ categories, products, excludeSlug = null, onCategoryPick }) => {
   const [activeCondition, setActiveCondition] = useState('all');
-  const [offset, setOffset] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const railRef = useRef(null);
   const pickRef = useRef(null);
 
   /* Catégorie aléatoire parente */
@@ -191,11 +187,11 @@ const OutletCarousel = ({ categories, products, excludeSlug = null, onCategoryPi
     if (!pickedCategory || !Array.isArray(products)) return [];
     const filtered = products.filter(p =>
       p.category_slug === pickedCategory.slug ||
-      p.category_id === pickedCategory.id ||
+      (pickedCategory.id != null && p.category_id === pickedCategory.id) ||
       subSlugs.has(p.category_slug) ||
       subSlugs.has(p.subcategory_slug)
     );
-    return filtered.length ? filtered : products.slice(0, 20);
+    return filtered;
   }, [pickedCategory, products, subSlugs]);
 
   /* Filtrage par condition */
@@ -211,35 +207,22 @@ const OutletCarousel = ({ categories, products, excludeSlug = null, onCategoryPi
       .slice(0, 18);
   }, [baseProducts, activeCondition]);
 
-  /* Avance d'une carte par seconde */
   useEffect(() => {
-    setOffset(0);
+    if (railRef.current) railRef.current.scrollLeft = 0;
   }, [activeCondition, pickedCategory]);
-
-  useEffect(() => {
-    if (!filteredProducts.length || paused) return;
-    const step = CARD_WIDTH + CARD_GAP;
-    const maxOffset = filteredProducts.length * step;
-    const interval = setInterval(() => {
-      setOffset(prev => (prev + step) % maxOffset);
-    }, 1800);
-    return () => clearInterval(interval);
-  }, [filteredProducts, paused]);
 
   if (!pickedCategory || !baseProducts.length) return null;
 
-  const loopedProducts = [...filteredProducts, ...filteredProducts];
+  const loopedProducts = filteredProducts;
   const categoryLink = pickedCategory.slug ? `/categories/${pickedCategory.slug}` : '/produits';
 
   return (
     <section
-      style={{ width: '100%', backgroundColor: '#fff', padding: '28px 0 32px', borderTop: '1px solid #f0f0f0' }}
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
+      style={{ width: '100%', backgroundColor: '#fff', padding: '12px 0 14px', borderTop: '1px solid #f0f0f0' }}
     >
       <div className="site-container">
         {/* ── En-tête ── */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
           <h2 style={{ margin: 0, fontSize: '22px', fontWeight: 800, color: '#111', letterSpacing: '-0.02em' }}>
             {pickedCategory.name}
           </h2>
@@ -255,7 +238,7 @@ const OutletCarousel = ({ categories, products, excludeSlug = null, onCategoryPi
         </div>
 
         {/* ── Filtres de condition ── */}
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '20px' }}>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
           {CONDITIONS.map(({ key, label }) => (
             <button
               key={key}
@@ -278,29 +261,12 @@ const OutletCarousel = ({ categories, products, excludeSlug = null, onCategoryPi
         </div>
       </div>
 
-      {/* ── Carrousel ── */}
-      <div style={{ overflow: 'hidden', paddingLeft: '24px' }}
-        className="site-container-flush"
-      >
-        <div
-          style={{
-            display: 'flex',
-            gap: `${CARD_GAP}px`,
-            transform: `translateX(-${offset}px)`,
-            transition: paused ? 'none' : 'transform 0.75s cubic-bezier(0.4, 0, 0.2, 1)',
-            willChange: 'transform',
-            paddingRight: '24px',
-          }}
-        >
-          {loopedProducts.map((product, i) => (
-            <OutletCard key={`${product.id}-${i}`} product={product} />
-          ))}
+      {/* Défilement horizontal natif */}
+      <div className="site-container">
+        <div ref={railRef} className="home-product-rail outlet-product-rail" tabIndex={0} aria-label="Produits en promotion">
+          {loopedProducts.map(product => <OutletCard key={product.id} product={product} />)}
         </div>
       </div>
-
-      <style>{`
-        .site-container-flush { width: 100%; overflow: hidden; padding-left: max(24px, calc((100vw - 1400px) / 2)); }
-      `}</style>
     </section>
   );
 };

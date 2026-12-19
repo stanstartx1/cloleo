@@ -70,7 +70,7 @@ const CategoriesGrid = () => {
   }
 
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 md:gap-5">
+    <div className="home-category-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 md:gap-5">
       {categories.map((category) => {
         const displayName = categoryName(category);
         const imageUrl = getCategoryImage(category);
@@ -85,10 +85,10 @@ const CategoriesGrid = () => {
           <Link
             key={category.id}
             to={`/categories/${category.slug}`}
-            className="group flex flex-col items-center text-center transition-all duration-300 hover:-translate-y-1 relative z-10"
+            className="home-category-card group flex flex-col items-center text-center transition-all duration-300 hover:-translate-y-1 relative z-10"
           >
             {/* Conteneur image - format carré avec bord arrondi */}
-            <div className="relative w-full aspect-square rounded-xl overflow-hidden bg-gradient-to-br from-slate-100 to-slate-200 shadow-md group-hover:shadow-xl transition-all duration-300">
+            <div className="home-category-image relative w-full aspect-square rounded-xl overflow-hidden bg-gradient-to-br from-slate-100 to-slate-200 shadow-md group-hover:shadow-xl transition-all duration-300">
               {imageUrl ? (
                 <img
                   src={imageUrl}
