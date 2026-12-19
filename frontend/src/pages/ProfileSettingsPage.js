@@ -1,6 +1,7 @@
+import AccountOverview from '../components/AccountOverview';
 import { publishProfilePhoto } from '../utils/profilePhotos';
 ﻿import { API_URL, API_BASE, WS_URL } from '../config/api';
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { 
@@ -22,6 +23,8 @@ const ProfileSettingsPage = () => {
   const navigate = useNavigate();
   const { user, token, updateUser } = useAuth();
   const fileInputRef = useRef(null);
+  const settingsRef = useRef(null);
+  const [activeTab, setActiveTab] = useState('profile');
 
   const [loading, setLoading] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
@@ -47,13 +50,43 @@ const ProfileSettingsPage = () => {
     confirm_password: ''
   });
 
-  const [notifications, setNotifications] = useState({
-    email_orders: true,
-    email_messages: true,
-    email_promotions: false,
-    push_orders: true,
-    push_messages: true
-  });
+  const [notifications, setNotifications] = useState({});
+  const [notificationStatus, setNotificationStatus] = useState('loading');
+  const loadNotifications = useCallback(async () => {
+    if (!token) return;
+    setNotificationStatus('loading');
+    try {
+      const { data } = await axios.get(`${API}/notifications/preferences`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setNotifications({
+        web_push: data.web_push ?? true,
+        sms_urgent: data.sms_urgent ?? true,
+        email_digest: data.email_digest ?? true,
+        order_updates: data.order_updates ?? true,
+        chat_messages: data.chat_messages ?? true
+      });
+      setNotificationStatus('ready');
+    } catch {
+      setNotificationStatus('error');
+    }
+  }, [token]);
+
+  useEffect(() => { loadNotifications(); }, [loadNotifications]);
+
+  const saveNotifications = async () => {
+    setNotificationStatus('saving');
+    try {
+      await axios.put(`${API}/notifications/preferences`, notifications, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setNotificationStatus('ready');
+      toast.success('Préférences enregistrées');
+    } catch {
+      setNotificationStatus('ready');
+      toast.error('Impossible d’enregistrer les préférences');
+    }
+  };
 
   const handleProfileUpdate = async (e) => {
     e.preventDefault();
@@ -134,6 +167,7 @@ const ProfileSettingsPage = () => {
 
   const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
     // Validate file type
@@ -174,105 +208,31 @@ const ProfileSettingsPage = () => {
     }
   };
 
-  const getInitials = (name) => {
-    return name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || 'U';
+  const editProfile = () => {
+    setActiveTab('profile');
+    settingsRef.current?.scrollIntoView({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white dashboard-card-skin home-premium-gradient">
-      {/* Header */}
-      <div className="bg-gradient-to-r from-orange-500 to-amber-500 text-white">
-        <div className="container mx-auto px-4 py-8">
-          <button
-            onClick={() => navigate(-1)}
-            className="flex items-center gap-2 text-white/80 hover:text-white mb-4 transition-colors"
-          >
-            <ArrowLeft className="w-5 h-5" />
-            Retour
-          </button>
-          <h1 className="text-3xl font-bold">Paramètres du compte</h1>
-          <p className="text-white/80 mt-2">Gérez vos informations personnelles et préférences</p>
-        </div>
-      </div>
-
-      <div className="container mx-auto px-4 py-8 -mt-4">
-        {/* Profile Photo Card */}
-        <Card className="mb-6 overflow-hidden">
-          <div className="bg-gradient-to-r from-orange-100 to-amber-100 p-6">
-            <div className="flex items-center gap-6">
-              {/* Avatar */}
-              <div className="relative group">
-                <div className="w-24 h-24 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 flex items-center justify-center text-white text-3xl font-bold overflow-hidden shadow-xl">
-                  {user?.profile_photo ? (
-                    <img 
-                      src={toAbsoluteMediaUrl(user.profile_photo)} 
-                      alt={user.name}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    getInitials(user?.name)
-                  )}
-                </div>
-                <button
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={uploadingPhoto}
-                  className="absolute bottom-0 right-0 w-8 h-8 bg-white rounded-full shadow-lg flex items-center justify-center hover:bg-gray-50 transition-colors group-hover:scale-110"
-                >
-                  {uploadingPhoto ? (
-                    <Loader2 className="w-4 h-4 animate-spin text-orange-500" />
-                  ) : (
-                    <Camera className="w-4 h-4 text-orange-500" />
-                  )}
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handlePhotoUpload}
-                  className="hidden"
-                />
-              </div>
-
-              {/* User Info */}
-              <div>
-                <h2 className="text-2xl font-bold text-gray-800">{user?.name}</h2>
-                <p className="text-gray-600">{user?.email}</p>
-                <div className="flex items-center gap-2 mt-2">
-                  <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                    user?.role === 'admin' ? 'bg-red-100 text-red-700' :
-                    user?.role === 'vendor' ? 'bg-blue-100 text-blue-700' :
-                    user?.role === 'dropshipper' ? 'bg-purple-100 text-purple-700' :
-                    user?.role === 'driver' ? 'bg-green-100 text-green-700' :
-                    'bg-gray-100 text-gray-700'
-                  }`}>
-                    {user?.role === 'admin' ? 'Administrateur' :
-                     user?.role === 'vendor' ? 'Vendeur' :
-                     user?.role === 'dropshipper' ? 'Revendeur' :
-                     user?.role === 'driver' ? 'Livreur' : 'Client'}
-                  </span>
-                  {user?.is_verified && (
-                    <span className="flex items-center gap-1 text-green-600 text-xs">
-                      <CheckCircle className="w-3 h-3" /> Vérifié
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        </Card>
-
+    <div className="account-settings">
+      <div className="account-settings-inner">
+        <AccountOverview user={user} uploading={uploadingPhoto}
+          onBack={() => window.history.length > 1 ? navigate(-1) : navigate('/')}
+          onPhoto={() => fileInputRef.current?.click()} onEdit={editProfile} />
+        <input ref={fileInputRef} type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
+        <div ref={settingsRef} className="account-content">
         {/* Settings Tabs */}
-        <Tabs defaultValue="profile" className="space-y-6">
-          <TabsList className="bg-white border shadow-sm p-1 rounded-xl">
-            <TabsTrigger value="profile" className="rounded-lg data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+          <TabsList className="account-tabs">
+            <TabsTrigger value="profile" className="account-tab">
               <User className="w-4 h-4 mr-2" />
               Profil
             </TabsTrigger>
-            <TabsTrigger value="security" className="rounded-lg data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+            <TabsTrigger value="security" className="account-tab">
               <Lock className="w-4 h-4 mr-2" />
               Sécurité
             </TabsTrigger>
-            <TabsTrigger value="notifications" className="rounded-lg data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+            <TabsTrigger value="notifications" className="account-tab">
               <Bell className="w-4 h-4 mr-2" />
               Notifications
             </TabsTrigger>
@@ -379,7 +339,7 @@ const ProfileSettingsPage = () => {
                   )}
 
                   {/* Vendor/Dropshipper specific fields */}
-                  {['vendor', 'dropshipper', 'enterprise'].includes(user?.role) && (
+                  {['vendor', 'dropshipper', 'revendeur', 'enterprise'].includes(user?.role) && (
                     <div className="border-t pt-6 space-y-4">
                       <h3 className="font-semibold flex items-center gap-2">
                         <Store className="w-5 h-5 text-orange-500" />
@@ -562,13 +522,15 @@ const ProfileSettingsPage = () => {
               <CardContent className="space-y-6">
                 {/* Email Notifications */}
                 <div className="space-y-4">
-                  <h4 className="font-medium text-gray-700">Notifications par email</h4>
+                  <h4 className="font-medium text-gray-700">Canaux et événements</h4>
                   
                   <div className="space-y-3">
                     {[
-                      { key: 'email_orders', label: 'Nouvelles commandes', desc: 'Recevez un email pour chaque nouvelle commande' },
-                      { key: 'email_messages', label: 'Messages', desc: 'Recevez un email pour les nouveaux messages' },
-                      { key: 'email_promotions', label: 'Promotions', desc: 'Recevez des offres et promotions' }
+                      { key: 'order_updates', label: 'Commandes', desc: 'Suivi et changements de statut des commandes' },
+                      { key: 'chat_messages', label: 'Messagerie', desc: 'Nouveaux messages dans vos conversations' },
+                      { key: 'web_push', label: 'Notifications web', desc: 'Alertes sur les appareils abonnés' },
+                      { key: 'sms_urgent', label: 'SMS urgents', desc: 'Alertes urgentes par SMS' },
+                      { key: 'email_digest', label: 'Récapitulatif par email', desc: 'Résumé de votre activité par email' }
                     ].map(item => (
                       <label key={item.key} className="flex items-center justify-between p-4 bg-gray-50 rounded-xl cursor-pointer hover:bg-gray-100 transition-colors">
                         <div>
@@ -578,7 +540,8 @@ const ProfileSettingsPage = () => {
                         <div className="relative">
                           <input
                             type="checkbox"
-                            checked={notifications[item.key]}
+                            disabled={notificationStatus !== 'ready'}
+                            checked={Boolean(notifications[item.key])}
                             onChange={(e) => setNotifications(prev => ({ ...prev, [item.key]: e.target.checked }))}
                             className="sr-only peer"
                           />
@@ -589,16 +552,20 @@ const ProfileSettingsPage = () => {
                   </div>
                 </div>
 
-                <Button 
-                  className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600"
-                >
-                  <Save className="w-4 h-4 mr-2" />
-                  Enregistrer les préférences
-                </Button>
+                {notificationStatus === 'error' ? (
+                  <Button type="button" onClick={loadNotifications}>Réessayer le chargement</Button>
+                ) : (
+                  <Button type="button" onClick={saveNotifications} disabled={notificationStatus !== 'ready'}
+                    className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600">
+                    {notificationStatus === 'saving' ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
+                    Enregistrer les préférences
+                  </Button>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
         </Tabs>
+        </div>
       </div>
     </div>
   );

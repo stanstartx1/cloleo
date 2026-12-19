@@ -667,7 +667,7 @@ const Navbar = () => {
                         <DropdownMenuItem asChild><Link to="/wallet" className="font-semibold"><Wallet className="w-4 h-4 mr-2" /> {t('nav.wallet')}</Link></DropdownMenuItem>
                         <DropdownMenuItem asChild><Link to="/mes-messages" className="font-semibold"><MessageCircle className="w-4 h-4 mr-2" /> Messagerie</Link></DropdownMenuItem>
                         <DropdownMenuItem onSelect={openSupport} className="font-semibold"><Headphones className="w-4 h-4 mr-2" /> Support</DropdownMenuItem>
-                        <DropdownMenuItem asChild><Link to="/parametres" className="font-semibold"><Settings className="w-4 h-4 mr-2" /> {t('nav.settings')}</Link></DropdownMenuItem>
+                        <DropdownMenuItem asChild><Link to="/parametres" className="font-semibold"><Settings className="w-4 h-4 mr-2" /> {t('nav.account')}</Link></DropdownMenuItem>
                       </>
                     ) : (
                       <>
@@ -693,7 +693,7 @@ const Navbar = () => {
                       </DropdownMenuItem>
                     )}
                     {!isCustomer && <DropdownMenuItem onSelect={openSupport} className="font-semibold"><Headphones className="w-4 h-4 mr-2" /> Support</DropdownMenuItem>}
-                    {!isCustomer && <DropdownMenuItem asChild><Link to="/parametres" className="font-semibold"><Settings className="w-4 h-4 mr-2" /> {t('nav.settings')}</Link></DropdownMenuItem>}
+                    {!isCustomer && <DropdownMenuItem asChild><Link to="/parametres" className="font-semibold"><Settings className="w-4 h-4 mr-2" /> {t('nav.account')}</Link></DropdownMenuItem>}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={handleLogout} className="text-red-600 font-bold">
                       <LogOut className="w-4 h-4 mr-2" /> {t('nav.logout')}
@@ -813,8 +813,13 @@ const Navbar = () => {
                       <Link to="/commandes" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}><Truck className="w-4 h-4" /> Suivi des commandes</Link>
                       <Link to="/wallet" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}><Wallet className="w-4 h-4" /> {t('nav.wallet')} <span className="ml-auto text-green-700">{!showBalance ? '••••' : walletAccount ? new Intl.NumberFormat('fr-FR').format(walletAccount.balance_fcfa) + ' FCFA' : walletStatus === 'error' ? 'Indisponible' : '…'}</span></Link>
                       <Link to="/mes-messages" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}><MessageCircle className="w-4 h-4" /> Messagerie</Link>
-                      <Link to="/parametres" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}><Settings className="w-4 h-4" /> {t('nav.settings')}</Link>
+                      <Link to="/parametres" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}><Settings className="w-4 h-4" /> {t('nav.account')}</Link>
                     </>
+                  )}
+                  {!isCustomer && (
+                    <Link to="/parametres" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}>
+                      <Settings className="w-4 h-4" /> {t('nav.account')}
+                    </Link>
                   )}
                   {(isVendor || isEnterprise) && (
                     <Link to="/forum" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-orange-500 rounded-lg hover:bg-orange-50 transition-colors" onClick={() => setMobileMenuOpen(false)}>
