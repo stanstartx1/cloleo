@@ -2,7 +2,8 @@ import { isOwnMessage } from '../utils/messageOwnership';
 ﻿import MediaImg from '../components/MediaImg';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
-import { Headphones, MessageCircle, Send, X, Mic, Paperclip, Image as ImageIcon, FileText, Upload, Radio, Play, Pause } from "lucide-react";
+import DraggableSupportButton from "./DraggableSupportButton";
+import { MessageCircle, Send, X, Mic, Paperclip, Image as ImageIcon, FileText, Upload, Radio, Play, Pause } from "lucide-react";
 import ChatMessageDeleteButton from "./ChatMessageDeleteButton";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -925,11 +926,7 @@ const FloatingChat = () => {
 
   if (!isOpen) {
     return (
-      <button type="button" onClick={openSupport}
-        className="fixed bottom-[5.9rem] right-3 z-[90] flex h-14 w-14 items-center justify-center rounded-full bg-orange-600 text-white shadow-lg hover:bg-orange-700 md:bottom-4 md:right-4"
-        aria-label="Contacter le support Cloléo" title="Support Cloléo">
-        <Headphones className="h-7 w-7" />
-      </button>
+      <DraggableSupportButton onOpen={openSupport} />
     );
   }
 

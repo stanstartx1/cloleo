@@ -722,3 +722,12 @@
   .product-detail-page { padding-bottom: 0 !important; }
   .public-layout > footer .site-container { padding-top: 1.5rem; padding-bottom: 1.5rem; }
 }
+
+.support-button-default {
+  right: 0.75rem;
+  bottom: calc(5.9rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 1024px) {
+  .support-button-default { right: 1rem; bottom: 1rem; }
+}
