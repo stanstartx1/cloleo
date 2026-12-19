@@ -90,7 +90,7 @@ const AdminFeaturedProducts = () => {
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
           {products.map(product => (
             <div key={product.id} className="relative">
-              <ProductCard product={product} className="scale-[0.94]" />
+              <ProductCard product={product} />
               <div className="absolute -top-2 -right-2 w-8 h-8 bg-gradient-to-br from-amber-500 to-orange-500 rounded-full flex items-center justify-center shadow-lg">
                 <Star className="w-4 h-4 text-white fill-white" />
               </div>

@@ -42,7 +42,7 @@ const HomeTopProductCard = ({ product, index, onImageMissing }) => {
   return (
     <Link
       to={`/produit/${product.id}`}
-      className="group relative block bg-white p-1 transition-all duration-200 hover:z-10 hover:-translate-y-0.5 hover:shadow-md"
+      className="compact-product-tile group relative block bg-white p-1 transition-all duration-200 hover:z-10 hover:-translate-y-0.5 hover:shadow-md"
     >
       <div className="relative overflow-hidden rounded-lg bg-slate-50">
         <img

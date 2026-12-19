@@ -79,7 +79,7 @@ const ProductCard = ({ product, index, disposition, isFeatured, onImageMissing }
   return (
     <Link
       to={`/produit/${product.id}`}
-      className={`group relative block bg-white transition-all duration-200 hover:z-10 hover:-translate-y-0.5 hover:shadow-md ${disposition.padding} ${
+      className={`compact-product-tile group relative block bg-white transition-all duration-200 hover:z-10 hover:-translate-y-0.5 hover:shadow-md ${disposition.padding} ${
         isFeatured && disposition.featuredSpan ? disposition.featuredSpan : ''
       }`}
     >

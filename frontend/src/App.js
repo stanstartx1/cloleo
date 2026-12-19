@@ -221,10 +221,10 @@ const ForumProtectedRoute = ({ children }) => {
 
 // Public Layout (with Navbar/Footer)
 const PublicLayout = ({ children }) => (
-  <div className="min-h-screen flex flex-col">
+  <div className="public-layout min-h-screen flex flex-col pb-mobile-nav">
     <Navbar />
     <MegaMenu />
-    <main className="flex-1 pb-mobile-nav">{children}</main>
+    <main className="flex-1">{children}</main>
     <Footer />
   </div>
 );

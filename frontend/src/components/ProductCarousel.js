@@ -45,7 +45,7 @@ const ProductCarousel = ({ products, limit = 12, interval = 1000 }) => {
       <div className="site-container">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7">
           {displayedProducts.map((product) => (
-            <ProductCard key={`${product.id}-${currentIndex}`} product={product} className="scale-[0.94]" />
+            <ProductCard key={`${product.id}-${currentIndex}`} product={product} />
           ))}
         </div>
       </div>

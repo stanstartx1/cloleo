@@ -146,7 +146,7 @@ const ProductCard = ({ product, className, showContactButton = true, showSellerI
     <Link 
       to={product.seller_role === 'enterprise' ? `/entreprise/produit/${product.id}` : `/produit/${product.id}`}
       className={cn(
-        "group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm",
+        "product-card group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm",
         "transition-all duration-500 ease-out transform-gpu",
         "hover:-translate-y-3 hover:shadow-2xl hover:shadow-primary/20 hover:border-primary/40",
         "relative",
@@ -163,7 +163,8 @@ const ProductCard = ({ product, className, showContactButton = true, showSellerI
       )} />
 
       {/* Product metadata stays outside the image so it never hides the item. */}
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 bg-white px-2 py-1.5">
+      {(originName || hasPromo || product.wholesale_enabled || product.condition === 'neuf' || product.is_featured) && (
+      <div className="product-card-meta flex flex-wrap items-center gap-1.5 border-b border-slate-100 bg-white px-2 py-1.5">
         {(originCountry || originName) && (
           <span className="flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
             {originFlagUrl ? (
@@ -198,9 +199,10 @@ const ProductCard = ({ product, className, showContactButton = true, showSellerI
           </span>
         )}
       </div>
+      )}
       
       {/* Image Container */}
-      <div className="relative h-36 flex-shrink-0 overflow-hidden border-b border-slate-100 bg-white md:h-40 lg:h-44">
+      <div className="product-card-image relative h-36 flex-shrink-0 overflow-hidden border-b border-slate-100 bg-white md:h-40 lg:h-44">
         <img
           src={product.images?.[0] || 'https://via.placeholder.com/400'}
           alt={product.name}
@@ -352,15 +354,15 @@ const ProductCard = ({ product, className, showContactButton = true, showSellerI
       </div>
 
       {/* Content */}
-      <div className="p-2 relative flex-1 min-h-0">
+      <div className="product-card-content p-2 relative flex-1 min-h-0">
         <div className={cn(
           "absolute inset-0 bg-gradient-to-t from-orange-50/50 to-transparent transition-opacity duration-500",
           isHovered ? "opacity-100" : "opacity-0"
         )} />
         
-        <div className="relative h-full flex flex-col min-h-0">
+        <div className="product-card-body relative h-full flex flex-col min-h-0">
           <h3 className={cn(
-            "font-semibold text-[13px] line-clamp-2 min-h-[2rem] mb-1 transition-all duration-300",
+            "product-card-title font-semibold text-[13px] line-clamp-2 min-h-[2rem] mb-1 transition-all duration-300",
             isHovered && "text-primary"
           )}>
             {product.name}
@@ -385,7 +387,7 @@ const ProductCard = ({ product, className, showContactButton = true, showSellerI
           {/* Seller Info */}
           {showSellerInfo && (product.seller_name || product.city) && (
             <div className={cn(
-              "mb-1 p-1.5 rounded-lg min-h-[2rem] transition-all duration-300",
+              "product-card-seller mb-1 p-1.5 rounded-lg min-h-[2rem] transition-all duration-300",
               isHovered ? "bg-orange-50/80" : "bg-gray-50/80"
             )}>
               <div className="flex items-center justify-between gap-2">
@@ -468,7 +470,7 @@ const ProductCard = ({ product, className, showContactButton = true, showSellerI
             )}
           </div>
           {/* Boutons Acheter + Panier — toujours visibles */}
-          <div className="mt-auto pt-1">
+          <div className="product-card-actions mt-auto pt-1">
           <div className="grid grid-cols-2 gap-2">
             <Button
               onClick={handleBuyNow}

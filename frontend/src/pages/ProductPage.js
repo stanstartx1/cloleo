@@ -1115,7 +1115,7 @@ const ProductPage = () => {
 
         {/* Similar Products */}
         {similarProducts.length > 0 && (
-          <section className="mb-16">
+          <section className="product-related-section mb-16">
             <h2 className="text-2xl font-bold mb-6" data-testid="similar-products-title">Produits similaires</h2>
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
               {similarProducts.map((p) => (
@@ -1127,7 +1127,7 @@ const ProductPage = () => {
 
         {/* Seller Products - mobile placement after similar products */}
         {sellerProducts.length > 0 && (
-          <div className="md:hidden mb-10 px-4">
+          <div className="product-related-section md:hidden mb-10 px-4">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-sm font-bold text-slate-800">Plus de produits de ce vendeur</h3>
               {product?.seller_id && (

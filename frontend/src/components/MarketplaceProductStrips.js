@@ -41,7 +41,7 @@ const MarketplaceStripProductCard = ({ product, index, onImageMissing }) => {
   return (
     <Link
       to={`/produit/${product.id}`}
-      className="group relative min-w-[142px] max-w-[142px] bg-white p-1.5 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg sm:min-w-[158px] sm:max-w-[158px] md:min-w-0 md:max-w-none"
+      className="compact-product-tile group relative min-w-[142px] max-w-[142px] bg-white p-1.5 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg sm:min-w-[158px] sm:max-w-[158px] md:min-w-0 md:max-w-none"
     >
       <div className="relative aspect-[1.08] overflow-hidden rounded-md bg-slate-50">
         <img

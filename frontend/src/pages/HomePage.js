@@ -247,7 +247,7 @@ const HomePage = () => {
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-              {displayedNewProducts.map(p => <ProductCard key={p.id} product={p} className="scale-[0.94]" />)}
+              {displayedNewProducts.map(p => <ProductCard key={p.id} product={p} />)}
             </div>
           )}
         </div>

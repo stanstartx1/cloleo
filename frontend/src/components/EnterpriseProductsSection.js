@@ -110,7 +110,7 @@ const EnterpriseProductsSection = () => {
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
           {products.slice(0, 12).map(product => (
             <div key={product.id} className="relative">
-              <ProductCard product={product} className="scale-[0.94]" />
+              <ProductCard product={product} />
               <div className="absolute -top-2 -right-2 w-8 h-8 bg-gradient-to-br from-emerald-500 to-teal-500 rounded-full flex items-center justify-center shadow-lg">
                 <Building2 className="w-4 h-4 text-white" />
               </div>

@@ -14,7 +14,7 @@ const CATEGORIES = [
 const Footer = () => {
   const { t } = useLanguage();
   return (
-    <footer className="bg-gradient-to-br from-gray-900 via-slate-900 to-gray-900 text-white mt-16 relative overflow-hidden" data-testid="footer">
+    <footer className="bg-gradient-to-br from-gray-900 via-slate-900 to-gray-900 text-white relative overflow-hidden" data-testid="footer">
       <div className="site-container py-16 relative z-10">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
           {/* Brand Section */}
