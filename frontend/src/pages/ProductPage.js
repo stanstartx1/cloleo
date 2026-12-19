@@ -314,7 +314,7 @@ const ProductPage = () => {
   const originFlagUrl = getCountryFlagUrl(product.origin_country_code);
 
   return (
-    <div className="min-h-screen py-8 relative" data-testid="product-page">
+    <div className="product-detail-page min-h-screen py-8 relative" data-testid="product-page">
       {/* Floating Trust Bubbles - Left Side */}
       <div className="fixed left-4 top-1/2 -translate-y-1/2 flex flex-col gap-4 z-40 hidden lg:flex">
         <div className="group relative">
@@ -359,9 +359,9 @@ const ProductPage = () => {
         </div>
       </div>
 
-      <div className="container mx-auto px-0 sm:px-4">
+      <div className="product-detail-container container mx-auto px-0 sm:px-4">
         {/* Breadcrumb */}
-        <nav className="flex items-center text-sm text-muted-foreground mb-6 flex-wrap px-4 sm:px-0">
+        <nav className="product-detail-breadcrumb flex items-center text-sm text-muted-foreground mb-6 flex-wrap px-4 sm:px-0">
           <Link to="/" className="hover:text-primary">Accueil</Link>
           <span className="mx-2">/</span>
           <Link to="/categories" className="hover:text-primary">Catégories</Link>
@@ -389,10 +389,10 @@ const ProductPage = () => {
         </nav>
 
         {/* Product Details */}
-        <div className="grid lg:grid-cols-2 gap-0 sm:gap-8 lg:gap-12 mb-16">
+        <div className="product-detail-grid grid lg:grid-cols-2 gap-0 sm:gap-8 lg:gap-12 mb-16">
           {/* Images */}
           <div className="order-1">
-            <h1 className="mx-4 mb-3 text-xl font-bold leading-tight text-slate-900 md:hidden" data-testid="product-title-mobile">{product.name}</h1>
+            <h1 className="product-detail-mobile-title mx-4 mb-3 text-xl font-bold leading-tight text-slate-900 md:hidden" data-testid="product-title-mobile">{product.name}</h1>
             <div className="product-gallery-main mb-2 sm:mb-4 bg-muted rounded-none sm:rounded-2xl relative overflow-hidden">
               <img
                 src={product.images?.[selectedImage] || 'https://via.placeholder.com/600'}
@@ -436,7 +436,9 @@ const ProductPage = () => {
               ))}
             </div>
 
-            <ProductBadges product={product} className="mt-2 mb-3 px-4 sm:px-0" />
+            <ProductBadges product={product}
+              origin={originName ? { name: originName, flagUrl: originFlagUrl } : null}
+              className="product-detail-badges mt-2 mb-3 px-4 sm:px-0" />
 
             {/* Seller Products - tablet and desktop placement */}
             {sellerProducts.length > 0 && (
@@ -480,22 +482,9 @@ const ProductPage = () => {
           </div>
 
           {/* Info */}
-          <div className="order-3 px-4 pt-4 md:order-2 lg:px-0 lg:pt-0">
+          <div className="product-detail-info order-3 px-4 pt-4 md:order-2 lg:px-0 lg:pt-0">
             {/* Title */}
             <h1 className="hidden md:mb-4 md:block md:text-2xl md:font-bold lg:text-3xl" data-testid="product-title">{product.name}</h1>
-
-            {(originCountry || originName) && (
-              <div className="mb-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-slate-200 text-sm">
-                {originFlagUrl ? (
-                  <img src={originFlagUrl} alt="" className="w-4 h-3 rounded-sm object-cover" />
-                ) : (
-                  <span>🌍</span>
-                )}
-                <span className="font-medium text-slate-700">
-                  {product.made_in_enabled ? `Made in ${originName}` : originName}
-                </span>
-              </div>
-            )}
 
             {/* Payment Methods */}
             <div className="mb-6 hidden p-4 bg-gradient-to-r from-slate-50 to-orange-50 rounded-xl border border-orange-100 md:block">
@@ -535,7 +524,7 @@ const ProductPage = () => {
             </div>
 
             {/* Rating */}
-            <div className="flex items-center gap-4 mb-4">
+            <div className="product-detail-rating flex items-center gap-4 mb-4">
               <div className="flex items-center gap-1">
                 {[...Array(5)].map((_, i) => (
                   <Star
@@ -555,7 +544,7 @@ const ProductPage = () => {
             </div>
 
             {/* Price */}
-            <div className="mb-6 p-4 bg-muted/50 rounded-xl">
+            <div className="product-detail-price mb-6 p-4 bg-muted/50 rounded-xl">
               <div className="flex items-end gap-3 mb-1">
                 <span className="text-3xl md:text-4xl font-bold text-primary" data-testid="product-price">
                   {formatPrice(effectiveUnitPrice)}
@@ -576,7 +565,7 @@ const ProductPage = () => {
             </div>
 
             {/* Seller Card - Enhanced */}
-            <div className="mb-6 p-4 bg-gradient-to-r from-orange-50 to-amber-50 rounded-xl border border-orange-100">
+            <div className="product-detail-seller mb-6 p-4 bg-gradient-to-r from-orange-50 to-amber-50 rounded-xl border border-orange-100">
               <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   {/* Seller Avatar */}
@@ -632,7 +621,7 @@ const ProductPage = () => {
             </div>
 
             {/* Share Buttons */}
-            <div className="flex items-center gap-3 mb-6 p-3 bg-gray-50 rounded-xl">
+            <div className="product-detail-share flex items-center gap-3 mb-6 p-3 bg-gray-50 rounded-xl">
               <span className="text-sm text-gray-600 font-medium">Partager :</span>
               <button
                 onClick={handleShare}
@@ -655,7 +644,7 @@ const ProductPage = () => {
 
             {/* Available product options */}
             {Object.entries(product.custom_attributes || {}).some(([, value]) => Array.isArray(value) && value.length > 0) && (
-              <div className="mb-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <div className="product-detail-options mb-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <h2 className="mb-3 text-base font-bold text-slate-900">Choisissez vos options</h2>
                 <div className="flex flex-wrap gap-3">
                   {Object.entries(product.custom_attributes || {}).map(([key, value]) => {
@@ -679,7 +668,7 @@ const ProductPage = () => {
             )}
 
             {/* Quantity */}
-            <div className="mb-6">
+            <div className="product-detail-quantity mb-6">
               <label className="block text-sm font-medium mb-2">Quantité</label>
               <div className="quantity-selector inline-flex">
                 <button
@@ -714,7 +703,7 @@ const ProductPage = () => {
             </div>
 
             {/* Actions */}
-            <div className="flex flex-wrap gap-3 mb-4">
+            <div className="product-detail-actions flex flex-wrap gap-3 mb-4">
               {/* Add to Cart Button with Animation */}
               <motion.button
                 className={cn(
@@ -938,7 +927,7 @@ const ProductPage = () => {
             </div>
           </div>
         {/* Product tabs */}
-        <Tabs defaultValue="details" className="order-2 mx-0 mb-10 w-full px-4 py-4 text-foreground md:order-3 md:mb-16 md:px-0 md:py-0 lg:col-span-2">
+        <Tabs defaultValue="details" className="product-detail-tabs order-2 mx-0 mb-10 w-full px-4 py-4 text-foreground md:order-3 md:mb-16 md:px-0 md:py-0 lg:col-span-2">
           <TabsList className="mb-6 flex h-auto w-full justify-start overflow-x-auto rounded-none border-b border-slate-200 bg-transparent p-0">
             <TabsTrigger value="details" className="shrink-0 whitespace-nowrap rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 sm:px-6 py-3">
               Détails
