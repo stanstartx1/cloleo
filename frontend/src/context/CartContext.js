@@ -26,20 +26,25 @@ export const useCart = () => {
 
 export const CartProvider = ({ children }) => {
   const [cart, setCart] = useState({ items: [], total_fcfa: 0, total_usd: 0, item_count: 0 });
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [cartError, setCartError] = useState(false);
   const sessionId = getSessionId();
 
   const fetchCart = useCallback(async () => {
     try {
       const response = await axios.get(`${API}/cart/${sessionId}`);
       setCart(response.data);
+      setCartError(false);
+      return true;
     } catch (error) {
+      setCartError(true);
       console.error('Error fetching cart:', error);
+      return false;
     }
   }, [sessionId]);
 
   useEffect(() => {
-    fetchCart();
+    fetchCart().finally(() => setLoading(false));
   }, [fetchCart]);
 
   const addToCart = async (productId, quantity = 1, selectedAttributes = {}) => {
@@ -70,8 +75,10 @@ export const CartProvider = ({ children }) => {
         await axios.put(`${API}/cart/${sessionId}/${itemId}`, { quantity });
       }
       await fetchCart();
+      return true;
     } catch (error) {
       console.error('Error updating cart:', error);
+      return false;
     } finally {
       setLoading(false);
     }
@@ -82,8 +89,10 @@ export const CartProvider = ({ children }) => {
     try {
       await axios.delete(`${API}/cart/${sessionId}/${itemId}`);
       await fetchCart();
+      return true;
     } catch (error) {
       console.error('Error removing from cart:', error);
+      return false;
     } finally {
       setLoading(false);
     }
@@ -94,8 +103,10 @@ export const CartProvider = ({ children }) => {
     try {
       await axios.delete(`${API}/cart/${sessionId}`);
       await fetchCart();
+      return true;
     } catch (error) {
       console.error('Error clearing cart:', error);
+      return false;
     } finally {
       setLoading(false);
     }
@@ -105,6 +116,7 @@ export const CartProvider = ({ children }) => {
     <CartContext.Provider value={{
       cart,
       loading,
+      cartError,
       addToCart,
       updateQuantity,
       removeFromCart,

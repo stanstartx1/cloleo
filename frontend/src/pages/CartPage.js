@@ -1,260 +1,155 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShoppingCart, Trash2, Minus, Plus, ArrowRight, ShoppingBag } from 'lucide-react';
-import { useCart } from '../context/CartContext';
-import { Button } from '../components/ui/button';
-import { Skeleton } from '../components/ui/skeleton';
+import { ArrowRight, ChevronRight, Loader2, Minus, Package, Plus, ShoppingBag, ShoppingCart, Store, Trash2, Truck, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
+import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
+import { toAbsoluteMediaUrl } from '../utils/media';
+import './CartPage.css';
 
-const formatPrice = (price, currency = 'FCFA') => {
-  if (currency === 'FCFA') {
-    return new Intl.NumberFormat('fr-FR').format(price) + ' FCFA';
-  }
-  return '$' + price.toFixed(2);
-};
+const number = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
+export const formatCartPrice = value => `${number.format(Number(value) || 0)} FCFA`;
 
-const CartPage = () => {
-  const navigate = useNavigate();
-  const { cart, loading, updateQuantity, removeFromCart, clearCart } = useCart();
-  const { t } = useLanguage();
+function CartProductImage({ product }) {
+  const [failed, setFailed] = useState(false);
+  const image = product.images?.[0];
+  return image && !failed
+    ? <img src={toAbsoluteMediaUrl(image)} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
+    : <span className="cart-photo-placeholder"><Package size={26} /></span>;
+}
 
-  const handleUpdateQuantity = async (itemId, newQuantity) => {
-    await updateQuantity(itemId, newQuantity);
-  };
-
-  const handleRemoveItem = async (itemId, productName) => {
-    await removeFromCart(itemId);
-    toast.success(t('commerce.productRemoved'), {
-      description: productName,
-    });
-  };
-
-  const handleClearCart = async () => {
-    await clearCart();
-    toast.success(t('commerce.cartCleared'));
-  };
-
-  const handleCheckout = () => {
-    navigate('/checkout');
-  };
-
-  if (loading && cart.items.length === 0) {
-    return (
-      <div className="container mx-auto px-4 py-8">
-        <Skeleton className="h-10 w-48 mb-8" />
-        <div className="space-y-4">
-          {[...Array(3)].map((_, i) => (
-            <Skeleton key={i} className="h-32 w-full rounded-xl" />
-          ))}
-        </div>
+function CartItem({ item, loading, onQuantity, onRemove, t }) {
+  const product = item.product;
+  const path = `/produit/${encodeURIComponent(product.id)}`;
+  const attributes = Object.entries(item.selected_attributes || {});
+  return <article className="cart-line" data-testid={`cart-item-${product.id}`}>
+    <Link to={path} className="cart-photo" aria-label={product.name}>
+      <CartProductImage key={product.images?.[0] || 'empty'} product={product} />
+    </Link>
+    <div className="cart-line-body">
+      <Link to={path} className="cart-product-name">{product.name}</Link>
+      {(product.seller_name || product.city) && <p className="cart-seller"><Store size={14} />
+        {[product.seller_name, product.city].filter(Boolean).join(' · ')}</p>}
+      {attributes.length > 0 && <p className="cart-attributes">
+        {attributes.map(([key, value]) => `${key.replace(/_/g, ' ')} : ${value}`).join(' · ')}
+      </p>}
+      <div className="cart-unit-price">
+        <strong>{formatCartPrice(item.unit_price_fcfa ?? product.promo_price_fcfa ?? product.price_fcfa)}</strong>
+        <span> / unité</span>
+        {product.wholesale_enabled && item.unit_price_fcfa === product.wholesale_unit_price_fcfa &&
+          <span className="cart-wholesale">{t('commerce.wholesalePrice')}</span>}
       </div>
-    );
-  }
-
-  return (
-    <div className="min-h-screen py-8" data-testid="cart-page">
-      <div className="container mx-auto px-4">
-        {/* Breadcrumb */}
-        <nav className="flex items-center text-sm text-muted-foreground mb-6">
-          <Link to="/" className="hover:text-primary">{t('commerce.home')}</Link>
-          <span className="mx-2">/</span>
-          <span className="text-foreground">{t('commerce.cart')}</span>
-        </nav>
-
-        <h1 className="text-3xl font-bold mb-8 flex items-center gap-3">
-          <ShoppingCart className="w-8 h-8" />
-          {t('commerce.yourCart')}
-          {cart.item_count > 0 && (
-            <span className="text-lg font-normal text-muted-foreground">
-              ({cart.item_count} {cart.item_count > 1 ? t('commerce.items') : t('commerce.item')})
-            </span>
-          )}
-        </h1>
-
-        {cart.items.length === 0 ? (
-          <div className="text-center py-16">
-            <div className="w-24 h-24 bg-muted rounded-full flex items-center justify-center mx-auto mb-6">
-              <ShoppingBag className="w-12 h-12 text-muted-foreground" />
-            </div>
-            <h2 className="text-2xl font-bold mb-2">{t('commerce.cartEmpty')}</h2>
-            <p className="text-muted-foreground mb-8">
-              {t('commerce.cartEmptyDescription')}
-            </p>
-            <Button asChild size="lg">
-              <Link to="/categories" data-testid="continue-shopping-btn">
-                {t('commerce.continueShopping')} <ArrowRight className="ml-2 w-5 h-5" />
-              </Link>
-            </Button>
-          </div>
-        ) : (
-          <div className="grid lg:grid-cols-3 gap-8">
-            {/* Cart Items */}
-            <div className="lg:col-span-2 space-y-4">
-              {cart.items.map((item) => (
-                <div
-                  key={item.id}
-                  className="cart-item bg-card rounded-xl border border-border"
-                  data-testid={`cart-item-${item.product.id}`}
-                >
-                  {/* Product Image */}
-                  <Link to={`/produit/${item.product.id}`} className="flex-shrink-0">
-                    <img
-                      src={item.product.images?.[0] || 'https://via.placeholder.com/120'}
-                      alt={item.product.name}
-                      className="w-24 h-24 md:w-32 md:h-32 object-cover rounded-lg"
-                    />
-                  </Link>
-
-                  {/* Product Info */}
-                  <div className="flex-1 min-w-0">
-                    <Link to={`/produit/${item.product.id}`}>
-                      <h3 className="font-medium line-clamp-2 hover:text-primary transition-colors">
-                        {item.product.name}
-                      </h3>
-                    </Link>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      {item.product.seller_name} • {item.product.city}
-                    </p>
-                    
-                    {Object.keys(item.selected_attributes || {}).length > 0 && (
-                      <p className="mt-2 text-xs font-medium text-amber-700">
-                        {Object.entries(item.selected_attributes).map(([key, value]) => `${key.replace(/_/g, ' ')} : ${value}`).join(' · ')}
-                      </p>
-                    )}
-
-                    {/* Price */}
-                    <div className="mt-2">
-                      {item.unit_price_fcfa ? (
-                        <div>
-                          <span className="font-bold text-primary">{formatPrice(item.unit_price_fcfa)}</span>
-                          {item.product.wholesale_enabled && item.unit_price_fcfa === item.product.wholesale_unit_price_fcfa && <span className="ml-2 text-xs font-semibold text-amber-700">{t('commerce.wholesalePrice')}</span>}
-                        </div>
-                      ) : item.product.promo_price_fcfa ? (
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-primary">
-                            {formatPrice(item.product.promo_price_fcfa)}
-                          </span>
-                          <span className="text-sm line-through text-muted-foreground">
-                            {formatPrice(item.product.price_fcfa)}
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="font-bold text-primary">
-                          {formatPrice(item.product.price_fcfa)}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Quantity & Actions */}
-                    <div className="flex items-center justify-between mt-4">
-                      <div className="quantity-selector">
-                        <button
-                          onClick={() => handleUpdateQuantity(item.id, item.quantity - 1)}
-                          disabled={item.quantity <= 1 || loading}
-                          data-testid={`quantity-minus-${item.product.id}`}
-                        >
-                          <Minus className="w-4 h-4" />
-                        </button>
-                        <input
-                          type="number"
-                          value={item.quantity}
-                          onChange={(e) => handleUpdateQuantity(item.id, parseInt(e.target.value) || 1)}
-                          min="1"
-                          readOnly
-                        />
-                        <button
-                          onClick={() => handleUpdateQuantity(item.id, item.quantity + 1)}
-                          disabled={loading}
-                          data-testid={`quantity-plus-${item.product.id}`}
-                        >
-                          <Plus className="w-4 h-4" />
-                        </button>
-                      </div>
-
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                        onClick={() => handleRemoveItem(item.id, item.product.name)}
-                        data-testid={`remove-item-${item.product.id}`}
-                      >
-                        <Trash2 className="w-4 h-4 mr-1" /> {t('commerce.remove')}
-                      </Button>
-                    </div>
-                  </div>
-
-                  {/* Subtotal */}
-                  <div className="hidden md:block text-right">
-                    <p className="text-sm text-muted-foreground">{t('commerce.subtotal')}</p>
-                    <p className="font-bold text-lg">{formatPrice(item.subtotal_fcfa)}</p>
-                  </div>
-                </div>
-              ))}
-
-              {/* Clear cart button */}
-              <div className="flex justify-end">
-                <Button variant="outline" onClick={handleClearCart} disabled={loading}>
-                  <Trash2 className="w-4 h-4 mr-2" /> {t('commerce.clearCart')}
-                </Button>
-              </div>
-            </div>
-
-            {/* Order Summary */}
-            <div className="lg:col-span-1">
-              <div className="sticky top-24 bg-card rounded-xl border border-border p-6" data-testid="cart-summary">
-                <h2 className="text-xl font-bold mb-6">{t('commerce.orderSummary')}</h2>
-
-                <div className="space-y-4 mb-6">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">{t('commerce.subtotal')}</span>
-                    <span>{formatPrice(cart.total_fcfa)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">{t('commerce.delivery')}</span>
-                    <span className="text-green-600">{t('commerce.deliveryAtCheckout')}</span>
-                  </div>
-                  <div className="border-t pt-4">
-                    <div className="flex justify-between items-end">
-                      <span className="font-bold text-lg">{t('commerce.total')}</span>
-                      <div className="text-right">
-                        <p className="font-bold text-2xl text-primary" data-testid="cart-total">
-                          {formatPrice(cart.total_fcfa)}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <Button
-                  className="w-full"
-                  size="lg"
-                  onClick={handleCheckout}
-                  disabled={loading}
-                  data-testid="checkout-btn"
-                >
-                  {t('commerce.checkout')} <ArrowRight className="ml-2 w-5 h-5" />
-                </Button>
-
-                <p className="text-xs text-muted-foreground text-center mt-4">
-                  Paiement sécurisé • Satisfait ou remboursé
-                </p>
-
-                <div className="mt-6 pt-6 border-t">
-                  <Link
-                    to="/categories"
-                    className="text-sm text-primary hover:underline flex items-center justify-center gap-2"
-                  >
-                    <ShoppingBag className="w-4 h-4" /> Continuer mes achats
-                  </Link>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+      <div className="cart-line-controls">
+        <div className="cart-stepper" aria-label="Quantité">
+          <button type="button" aria-label={`Diminuer la quantité de ${product.name}`} disabled={loading || item.quantity <= 1}
+            data-testid={`quantity-minus-${product.id}`} onClick={() => onQuantity(item.id, item.quantity - 1)}><Minus size={16} /></button>
+          <span aria-live="polite">{item.quantity}</span>
+          <button type="button" aria-label={`Augmenter la quantité de ${product.name}`} disabled={loading}
+            data-testid={`quantity-plus-${product.id}`} onClick={() => onQuantity(item.id, item.quantity + 1)}><Plus size={16} /></button>
+        </div>
+        <button type="button" className="cart-remove" disabled={loading} onClick={() => onRemove(item.id, product.name)}
+          data-testid={`remove-item-${product.id}`}><Trash2 size={15} /> {t('commerce.remove')}</button>
       </div>
     </div>
-  );
-};
+    <div className="cart-line-total"><span>{t('commerce.subtotal')}</span><strong>{formatCartPrice(item.subtotal_fcfa)}</strong></div>
+  </article>;
+}
 
-export default CartPage;
+export default function CartPage() {
+  const navigate = useNavigate();
+  const { cart, loading, cartError, fetchCart, updateQuantity, removeFromCart, clearCart } = useCart();
+  const { t } = useLanguage();
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [pending, setPending] = useState(false);
+  const actionInProgress = useRef(false);
+  const items = cart.items || [];
+  const quantity = items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+  const busy = loading || pending;
+
+  const perform = async (action, successMessage, description) => {
+    if (busy || actionInProgress.current) return false;
+    actionInProgress.current = true;
+    setPending(true);
+    try {
+      const success = await action();
+      if (success === false) toast.error('Impossible de mettre à jour le panier. Réessayez.');
+      else if (successMessage) toast.success(successMessage, { description });
+      return success !== false;
+    } catch {
+      toast.error('Impossible de mettre à jour le panier. Réessayez.');
+      return false;
+    } finally {
+      actionInProgress.current = false;
+      setPending(false);
+    }
+  };
+  const checkout = () => navigate('/checkout');
+
+  return <div className="cart-page" data-testid="cart-page">
+    <div className="cart-page-inner">
+      <nav className="cart-breadcrumb" aria-label="Fil d’Ariane">
+        <Link to="/">{t('commerce.home')}</Link><ChevronRight size={14} /><span>{t('commerce.cart')}</span>
+      </nav>
+      <header className="cart-hero">
+        <span className="cart-hero-icon"><ShoppingCart size={26} /></span>
+        <div><h1>{t('commerce.yourCart')}</h1>
+          <p>{quantity} {quantity > 1 ? t('commerce.items') : t('commerce.item')}</p></div>
+        <Link to="/categories" className="cart-browse" aria-label={t('commerce.continueShopping')}><ShoppingBag size={16} /> <span>{t('commerce.continueShopping')}</span></Link>
+      </header>
+
+      {cartError && <div role="alert" className="cart-error">
+        Le panier n’a pas pu être actualisé. <button type="button" onClick={fetchCart}>Réessayer</button>
+      </div>}
+
+      {loading && !items.length ? (
+        <div className="cart-skeleton" role="status" aria-label="Chargement du panier">
+          {[0, 1].map(i => <div key={i} />)}
+        </div>
+      ) : !items.length ? (
+        <section className="cart-empty">
+          <span className="cart-empty-icon"><ShoppingBag size={34} /></span>
+          <h2>{t('commerce.cartEmpty')}</h2><p>{t('commerce.cartEmptyDescription')}</p>
+          <Link to="/categories" className="cart-primary" data-testid="continue-shopping-btn">
+            {t('commerce.continueShopping')} <ArrowRight size={18} />
+          </Link>
+        </section>
+      ) : (
+        <>
+          <div className="cart-layout">
+            <section className="cart-items" aria-label="Articles du panier">
+              <div className="cart-section-heading"><h2>Articles</h2><span>{quantity} {quantity > 1 ? t('commerce.items') : t('commerce.item')}</span></div>
+              {items.map(item => <CartItem key={item.id} item={item} loading={busy} t={t}
+                onQuantity={(id, next) => perform(() => updateQuantity(id, next))}
+                onRemove={(id, name) => perform(() => removeFromCart(id), t('commerce.productRemoved'), name)} />)}
+              {confirmClear ? <div className="cart-clear-confirm">
+                <span>Vider tous les articles du panier ?</span>
+                <button type="button" disabled={busy} onClick={async () => {
+                  if (await perform(clearCart, t('commerce.cartCleared'))) setConfirmClear(false);
+                }}>Confirmer</button>
+                <button type="button" onClick={() => setConfirmClear(false)}>Annuler</button>
+              </div> : <button type="button" className="cart-clear" disabled={busy} onClick={() => setConfirmClear(true)}>
+                <Trash2 size={15} /> {t('commerce.clearCart')}
+              </button>}
+            </section>
+            <aside className="cart-summary" data-testid="cart-summary">
+              <div className="cart-summary-title"><span><Wallet size={19} /></span><h2>{t('commerce.orderSummary')}</h2></div>
+              <div className="cart-summary-row"><span>{t('commerce.subtotal')}</span><strong>{formatCartPrice(cart.total_fcfa)}</strong></div>
+              <div className="cart-summary-row"><span><Truck size={15} /> {t('commerce.delivery')}</span><span>{t('commerce.deliveryAtCheckout')}</span></div>
+              <div className="cart-summary-total"><span>{t('commerce.total')}</span><strong data-testid="cart-total">{formatCartPrice(cart.total_fcfa)}</strong></div>
+              <button type="button" className="cart-primary cart-desktop-checkout" onClick={checkout} disabled={busy} data-testid="checkout-btn">
+                {busy ? <Loader2 size={18} className="animate-spin" /> : <ArrowRight size={18} />} {t('commerce.checkout')}
+              </button>
+              <Link to="/categories" className="cart-continue">{t('commerce.continueShopping')} <ChevronRight size={15} /></Link>
+            </aside>
+          </div>
+          <div className="cart-mobile-checkout">
+            <div><span>{t('commerce.total')}</span><strong>{formatCartPrice(cart.total_fcfa)}</strong></div>
+            <button type="button" className="cart-primary" onClick={checkout} disabled={busy} data-testid="mobile-checkout-btn">
+              {busy ? <Loader2 size={17} className="animate-spin" /> : null}{t('commerce.checkout')} <ArrowRight size={17} />
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  </div>;
+}
