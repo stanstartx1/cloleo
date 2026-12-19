@@ -69,6 +69,7 @@ export default function DraggableSupportButton({ onOpen, routeKey }) {
 
   useLayoutEffect(() => {
     const element = button.current;
+    setDragging(false);
     try {
       const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
       if (stored && Number.isFinite(stored.x) && Number.isFinite(stored.y)) {
@@ -92,6 +93,9 @@ export default function DraggableSupportButton({ onOpen, routeKey }) {
       window.visualViewport?.removeEventListener('resize', update);
       window.visualViewport?.removeEventListener('scroll', update);
       if (frame.current !== null) window.cancelAnimationFrame(frame.current);
+      frame.current = null;
+      drag.current = null;
+      if (element) element.style.transform = '';
     };
   }, [routeKey]);
 
