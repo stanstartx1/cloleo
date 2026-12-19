@@ -480,75 +480,72 @@
 .fixed.z-50::-webkit-scrollbar-thumb:hover {
   background: #ea580c;
 }
+/* Messaging occupies the space between the navigation bars on mobile. */
 .chat-layout { min-height: 100vh; }
 .chat-page { padding-top: 5rem; }
-
-/* Messaging fills the space between the navigation bars on phones. */
+.chat-page-container {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem;
+}
 .chat-page-panel {
   height: calc(100vh - 180px);
   min-height: 500px;
   max-height: 800px;
 }
+.chat-page-content { height: 100%; }
 
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .chat-layout {
-    --chat-bottom-nav: calc(4.8rem + env(safe-area-inset-bottom, 0px));
-    height: calc(100vh - var(--chat-bottom-nav));
-    height: calc(100dvh - var(--chat-bottom-nav));
+    height: 100vh;
+    height: 100dvh;
     min-height: 0;
     overflow: hidden;
   }
 
-  .chat-layout > nav {
+  .chat-layout > nav,
+  .chat-layout > .mobile-bottom-nav {
     flex-shrink: 0;
+  }
+
+  .chat-layout > .mobile-bottom-nav {
+    position: static;
+    width: 100%;
   }
 
   .chat-layout-main,
   .chat-page,
   .chat-page-container,
-  .chat-page-panel {
+  .chat-page-panel,
+  .chat-page-content {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-width: 0;
     min-height: 0;
-    height: 100%;
-  }
-
-  .chat-layout-main {
-    flex: 1;
-    overflow: hidden;
-  }
-
-  .chat-page,
-  .chat-page-container {
-    padding: 0 !important;
-    margin: 0;
-    max-width: none;
     width: 100%;
   }
 
+  .chat-layout-main { overflow: hidden; }
+
+  .chat-page,
+  .chat-page-container {
+    padding: 0;
+    margin: 0;
+    max-width: none;
+  }
+
   .chat-page-panel {
+    height: auto;
     max-height: none;
     border: 0;
     border-radius: 0;
     box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 
-  .chat-layout-footer {
-    display: none;
-  }
-}
-
-
-@media (max-width: 767px) {
-  .chat-layout ~ .mobile-bottom-nav {
-    height: calc(4.8rem + env(safe-area-inset-bottom, 0px));
-  }
-
-  .chat-layout ~ .mobile-bottom-nav > div {
-    display: flex;
-    align-items: center;
-    height: 100%;
-    padding-top: 0;
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-  }
-
-  .chat-layout ~ .mobile-bottom-nav ul { width: 100%; }
+  .chat-page-content { height: auto; flex-direction: row; }
+  .chat-layout-footer { display: none; }
 }

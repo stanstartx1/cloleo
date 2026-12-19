@@ -233,9 +233,10 @@ const PublicLayout = ({ children }) => (
 const ChatLayout = ({ children }) => (
   <div className="chat-layout flex flex-col">
     <Navbar />
-    <div className="hidden md:block"><MegaMenu /></div>
+    <div className="hidden lg:block"><MegaMenu /></div>
     <main className="chat-layout-main flex-1">{children}</main>
     <div className="chat-layout-footer"><Footer /></div>
+    <MobileBottomNav inChatLayout />
   </div>
 );
 

@@ -740,24 +740,24 @@ const CustomerChatPage = () => {
 
   return (
     <div className="chat-page home-premium-gradient" data-testid="customer-chat-page">
-      <div className="chat-page-container container mx-auto px-4 py-6">
-        <div className="chat-page-panel premium-panel-soft rounded-2xl shadow-lg border border-gray-200 overflow-hidden">
-          <div className="flex h-full">
+      <div className="chat-page-container">
+        <div className="chat-page-panel premium-panel-soft overflow-hidden">
+          <div className="chat-page-content flex">
             
             {/* Conversations List */}
-            <div className={`min-h-0 w-full md:w-80 lg:w-96 ${selectedConversation ? 'hidden md:block' : 'block'}`}>
+            <div className={`min-h-0 w-full lg:w-96 ${selectedConversation ? 'hidden lg:block' : 'block'}`}>
               <ConversationList loading={loading || authLoading} conversations={conversations} userId={user?.id} activeId={selectedConversation?.id}
                 onSelect={c => { setSelectedConversation(c); loadMessages(c.id, true); }} onDelete={handleDeleteConversation}
                 headerAction={<button type="button" onClick={handleLogout} className="rounded-lg p-2 text-slate-300 hover:bg-white/10" aria-label="Déconnexion"><LogOut className="h-4 w-4" /></button>} />
             </div>
 
             {/* Chat Area (Right Panel) */}
-            <div className={`min-h-0 min-w-0 flex-1 flex flex-col ${selectedConversation ? 'flex' : 'hidden md:flex'}`}>
+            <div className={`min-h-0 min-w-0 flex-1 flex-col ${selectedConversation ? 'flex' : 'hidden lg:flex'}`}>
               {selectedConversation ? (
                 <>
                   {/* Chat Header */}
                   <div className="flex items-center gap-3 border-b border-gray-200 bg-white p-3 md:p-4">
-                    <button type="button" onClick={() => { stopTyping(); setSelectedConversation(null); }} className="rounded-full p-2 hover:bg-gray-100 md:hidden" aria-label="Retour aux conversations"><ArrowLeft className="h-5 w-5" /></button>
+                    <button type="button" onClick={() => { stopTyping(); setSelectedConversation(null); }} className="rounded-full p-2 hover:bg-gray-100 lg:hidden" aria-label="Retour aux conversations"><ArrowLeft className="h-5 w-5" /></button>
                     <span className="min-w-0 truncate font-semibold text-gray-900">{participantName(selectedConversation, user?.id)}</span>
                   </div>
                   <ConversationProduct conversation={selectedConversation} userId={user?.id} />

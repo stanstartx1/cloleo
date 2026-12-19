@@ -5,7 +5,7 @@ import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useChat } from './FloatingChat';
 
-const MobileBottomNav = () => {
+const MobileBottomNav = ({ inChatLayout = false }) => {
   const location = useLocation();
   const { cart } = useCart();
   const { unreadCount } = useChat();
@@ -13,7 +13,7 @@ const MobileBottomNav = () => {
 
   // Ne pas afficher sur la page de connexion
   const inAuthPage = location.pathname === '/connexion';
-  if (inAuthPage) return null;
+  if (inAuthPage || (location.pathname === '/mes-messages' && !inChatLayout)) return null;
 
   // Déterminer le chemin du dashboard selon le rôle
   const dashboardPath = isAdmin
