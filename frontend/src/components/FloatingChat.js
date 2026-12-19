@@ -1,5 +1,5 @@
 import { isOwnMessage } from '../utils/messageOwnership';
-﻿import MediaImg from '../components/MediaImg';
+import ChatImagePreview from './ChatImagePreview';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import DraggableSupportButton from "./DraggableSupportButton";
@@ -987,13 +987,7 @@ const FloatingChat = () => {
                         }`}
                       >
                         {(m.media_type || m.message_type) === 'image' && (
-                          <div>
-                            <MediaImg 
-                              src={m.file_url || m.attachment}
-                              alt="Image partagée" 
-                              className="max-w-[200px] max-h-[200px] rounded-lg object-contain"
-                            />
-                          </div>
+                          <ChatImagePreview src={m.file_url || m.attachment} />
                         )}
                         {m.media_type === 'document' && (
                           <div className="flex items-center gap-2 p-2 bg-blue-50 rounded-lg border border-blue-200">

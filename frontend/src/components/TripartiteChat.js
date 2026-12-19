@@ -1,4 +1,5 @@
 import { isOwnMessage } from '../utils/messageOwnership';
+import ChatImagePreview from './ChatImagePreview';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   Send, Phone, MapPin, User, Truck, Store, 
@@ -18,7 +19,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { toast } from 'sonner';
 import axios from 'axios';
 import { createChatRealtime } from '../services/chatRealtime';
-import MediaImg from './MediaImg';
 
 const API = API_URL;
 
@@ -770,10 +770,8 @@ const TripartiteChat = ({ orderId, recipientType, recipientId, recipientName, is
                                 <span className="text-sm">Position partagée</span>
                               </div>
                             )}
-                            {message.message_type === 'image' && (
-                              <div>
-                                <img src={message.attachment} alt="Shared" className="rounded-lg max-w-full" />
-                              </div>
+                            {(message.message_type || message.media_type) === 'image' && (
+                              <ChatImagePreview src={message.attachment || message.file_url} />
                             )}
                           </div>
                           <div className="flex items-center gap-1 text-xs text-slate-500">

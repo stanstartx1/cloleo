@@ -1,5 +1,5 @@
 import { isOwnMessage } from '../utils/messageOwnership';
-﻿import MediaImg from '../components/MediaImg';
+import ChatImagePreview from '../components/ChatImagePreview';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
@@ -812,13 +812,7 @@ const CustomerChatPage = () => {
                               ) : (
                                 <div className="space-y-2">
                                   {message.media_type === 'image' && (
-                                    <div>
-                                      <MediaImg 
-                                        src={message.file_url} 
-                                        alt="Image partagée" 
-                                        className="max-w-[200px] max-h-[200px] rounded-lg object-contain"
-                                      />
-                                    </div>
+                                    <ChatImagePreview src={message.file_url || message.attachment} />
                                   )}
                                   {message.media_type === 'document' && (
                                     <div className="flex items-center gap-3 p-3 bg-blue-50 rounded-lg border border-blue-200">

@@ -731,3 +731,8 @@
 @media (min-width: 1024px) {
   .support-button-default { right: 1rem; bottom: 1rem; }
 }
+
+.chat-image-dialog {
+  height: 100vh;
+  height: 100dvh;
+}
