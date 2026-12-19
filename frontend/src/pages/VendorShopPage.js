@@ -45,10 +45,10 @@ const VendorShopPage = () => {
     }
   }, [sellerId]);
 
-  // Scroll to top on page change
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [page]);
+  const changePage = next => {
+    setPage(next);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
 
   if (loading) {
     return (
@@ -129,7 +129,7 @@ const VendorShopPage = () => {
                 <Button
                   variant="outline"
                   size="lg"
-                  onClick={() => setPage(p => Math.max(1, p - 1))}
+                  onClick={() => changePage(p => Math.max(1, p - 1))}
                   disabled={page === 1}
                   className="rounded-full"
                 >
@@ -142,7 +142,7 @@ const VendorShopPage = () => {
                     return (
                       <button
                         key={pageNum}
-                        onClick={() => setPage(pageNum)}
+                        onClick={() => changePage(pageNum)}
                         className={`w-10 h-10 rounded-full font-medium transition-all ${
                           page === pageNum
                             ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white'
@@ -157,7 +157,7 @@ const VendorShopPage = () => {
                     <>
                       <span className="px-2 text-gray-400">...</span>
                       <button
-                        onClick={() => setPage(pages)}
+                        onClick={() => changePage(pages)}
                         className={`w-10 h-10 rounded-full font-medium transition-all ${
                           page === pages
                             ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white'
@@ -173,7 +173,7 @@ const VendorShopPage = () => {
                 <Button
                   variant="outline"
                   size="lg"
-                  onClick={() => setPage(p => Math.min(pages, p + 1))}
+                  onClick={() => changePage(p => Math.min(pages, p + 1))}
                   disabled={page === pages}
                   className="rounded-full"
                 >

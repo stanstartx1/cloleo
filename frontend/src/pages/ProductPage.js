@@ -111,7 +111,6 @@ const ProductPage = () => {
 
   useEffect(() => {
     fetchProduct();
-    window.scrollTo(0, 0);
   }, [fetchProduct]);
 
   useEffect(() => {

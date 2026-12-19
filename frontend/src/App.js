@@ -41,6 +41,7 @@ import { CartProvider } from "./context/CartContext";
 import { FavoritesProvider } from "./context/FavoritesContext";
 import { LanguageProvider } from "./context/LanguageContext";
 import { ChatProvider } from "./components/FloatingChat";
+import RouteScrollManager from "./components/RouteScrollManager";
 
 // Layout
 import Navbar from "./components/Navbar";
@@ -446,6 +447,7 @@ function App() {
         <CartProvider>
           <FavoritesProvider>
             <BrowserRouter>
+              <RouteScrollManager />
               <ChatProvider>
                 <AppRoutes />
                 <MobileBottomNav />

@@ -405,9 +405,9 @@ h1, h2, h3, h4, h5, h6 {
   transition: opacity 0.2s ease-in;
 }
 
-/* Smooth scroll */
+/* Route changes should land immediately at their destination. */
 html {
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
 }
 
 /* Image reveal effect */
@@ -1457,9 +1457,9 @@ html {
    MOBILE OPTIMIZATIONS & PERFORMANCE
    ============================================ */
 
-/* Smooth scrolling everywhere */
+/* Keep native scrolling responsive on touch devices. */
 html {
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
   -webkit-overflow-scrolling: touch;
 }
 
