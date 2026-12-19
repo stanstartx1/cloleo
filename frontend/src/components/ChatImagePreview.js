@@ -9,7 +9,7 @@ const imageUrl = src => /^(blob:|data:)/i.test(src || '') ? src : toAbsoluteMedi
 const midpoint = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-export default function ChatImagePreview({ src, alt = 'Image partagée' }) {
+export default function ChatImagePreview({ src, alt = 'Image partagée', avatar = false, onImageError }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState(initialView);
   const viewRef = useRef(initialView);
@@ -132,14 +132,17 @@ export default function ChatImagePreview({ src, alt = 'Image partagée' }) {
   if (!url) return null;
   return <>
       <button ref={trigger} type="button" onClick={() => setOpen(true)} aria-label={`Afficher en plein écran : ${alt}`}
-        className="relative mx-auto block max-w-full overflow-hidden rounded-xl bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">
+        className={avatar
+          ? "relative block h-full w-full overflow-hidden rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500"
+          : "relative mx-auto block max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500"}>
         <img src={url} alt={alt} loading="lazy" decoding="async"
-          className="mx-auto block max-h-48 max-w-[min(70vw,260px)] object-contain sm:max-h-56 sm:max-w-[300px]" />
-        <span aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          onError={onImageError}
+          className={avatar ? "block h-full w-full object-cover" : "mx-auto block max-h-48 max-w-[min(70vw,260px)] object-contain sm:max-h-56 sm:max-w-[300px]"} />
+        {!avatar && <span aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center">
           <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black/60 text-white shadow-md">
             <Eye className="h-5 w-5" />
           </span>
-        </span>
+        </span>}
       </button>
     {open && createPortal(
       <dialog ref={dialog} role="dialog" aria-modal="true" aria-labelledby={titleId}
@@ -153,7 +156,7 @@ export default function ChatImagePreview({ src, alt = 'Image partagée' }) {
         }}>
         <h2 id={titleId} className="sr-only">Aperçu de l’image</h2>
         <div className="flex shrink-0 items-center justify-between gap-2 px-3 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))]">
-          <span className="text-sm font-medium">Image partagée</span>
+          <span className="text-sm font-medium">{avatar ? 'Photo de profil' : 'Image partagée'}</span>
           <button type="button" autoFocus onClick={close} aria-label="Fermer l’aperçu" className="rounded-full bg-white/20 p-3"><X className="h-5 w-5" /></button>
         </div>
         <div ref={stage} data-chat-image-stage className={`relative flex min-h-0 flex-1 touch-none select-none items-center justify-center overflow-hidden ${view.scale > 1 ? 'cursor-grab' : 'cursor-zoom-in'}` }

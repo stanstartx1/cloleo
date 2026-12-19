@@ -1,3 +1,5 @@
+import { publishConversationPhotos } from '../utils/profilePhotos';
+import ChatParticipantAvatar from './ChatParticipantAvatar';
 import { isOwnMessage } from '../utils/messageOwnership';
 import MediaImg from '../components/MediaImg';
 import ChatImagePreview from './ChatImagePreview';
@@ -187,7 +189,9 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
       const response = await axios.get(`${API}${endpoint}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      setConversations(Array.isArray(response.data) ? response.data : (response.data?.conversations || []));
+      const list = Array.isArray(response.data) ? response.data : (response.data?.conversations || []);
+      publishConversationPhotos(list);
+      setConversations(list);
     } catch (error) {
       console.error('Error fetching conversations:', error);
       // Don't show error toast for 401 errors - user might not be authenticated
@@ -847,6 +851,7 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
               {/* Chat Header */}
               <div className="flex items-center gap-3 border-b bg-white p-3">
                 <button type="button" onClick={() => { stopTyping(); setSelectedConversation(null); }} className="rounded-lg p-2 hover:bg-slate-100 md:hidden" aria-label="Retour aux conversations"><ChevronLeft className="h-5 w-5" /></button>
+                <ChatParticipantAvatar conversation={selectedConversation} user={user} name={participantName(selectedConversation, user?.id)} />
                 <div className="min-w-0"><p className="truncate font-semibold">{participantName(selectedConversation, user?.id)}</p><p className="text-xs text-slate-500">Conversation</p></div>
               </div>
               <ConversationProduct conversation={selectedConversation} userId={user?.id} />
@@ -939,10 +944,12 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
                                 </div>
                               )}
                             </div>
+                            <ChatParticipantAvatar conversation={selectedConversation} user={user} senderId={message.sender_id}
+                              name={message.sender_name} fallbackPhoto={message.sender_photo} className={`h-8 w-8 text-xs ${isOwn ? 'order-last' : ''}`} />
                             <div className="max-w-[80%]">
                               <div
-                                className={`px-4 py-2 rounded-2xl ${
-                                  isOwn
+                                className={`${message.media_type === 'image' && !message.content && !message.text ? '' : 'px-4 py-2 rounded-2xl'} ${
+                                  message.media_type === 'image' && !message.content && !message.text ? '' : isOwn
                                     ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-br-md'
                                     : 'bg-white text-gray-800 shadow-sm rounded-bl-md'
                                 }`}

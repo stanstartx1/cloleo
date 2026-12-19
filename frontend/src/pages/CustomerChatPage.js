@@ -1,3 +1,5 @@
+import { publishConversationPhotos } from '../utils/profilePhotos';
+import ChatParticipantAvatar from '../components/ChatParticipantAvatar';
 import { isOwnMessage } from '../utils/messageOwnership';
 import ChatImagePreview from '../components/ChatImagePreview';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -146,7 +148,7 @@ const CustomerChatPage = () => {
     if (!token) return;
     try {
       const list = await refreshConversations();
-      if (list) setConversations(list);
+      if (list) { publishConversationPhotos(list); setConversations(list); }
     } finally {
       setLoading(false);
     }
@@ -758,6 +760,7 @@ const CustomerChatPage = () => {
                   {/* Chat Header */}
                   <div className="flex items-center gap-3 border-b border-gray-200 bg-white p-3 md:p-4">
                     <button type="button" onClick={() => { stopTyping(); setSelectedConversation(null); }} className="rounded-full p-2 hover:bg-gray-100 lg:hidden" aria-label="Retour aux conversations"><ArrowLeft className="h-5 w-5" /></button>
+                    <ChatParticipantAvatar conversation={selectedConversation} user={user} name={participantName(selectedConversation, user?.id)} />
                     <span className="min-w-0 truncate font-semibold text-gray-900">{participantName(selectedConversation, user?.id)}</span>
                   </div>
                   <ConversationProduct conversation={selectedConversation} userId={user?.id} />
@@ -777,8 +780,10 @@ const CustomerChatPage = () => {
                           return (
                           <div
                             key={message.id}
-                            className={`flex items-end gap-1 ${isOwn ? 'justify-end' : 'justify-start'} mb-3`}
+                            className={`flex items-end gap-1 ${isOwn ? 'justify-end [&>span:first-child]:order-last' : 'justify-start'} mb-3`}
                           >
+                            <ChatParticipantAvatar conversation={selectedConversation} user={user} senderId={message.sender_id}
+                              name={message.sender_name} fallbackPhoto={message.sender_photo} className="h-8 w-8 text-xs" />
                             {isOwn && selectedConversation && (
                               <ChatMessageDeleteButton
                                 token={token}
@@ -790,8 +795,8 @@ const CustomerChatPage = () => {
                               />
                             )}
                             <div
-                              className={`max-w-[75%] px-4 py-2.5 rounded-2xl ${
-                                isOwn
+                              className={`${message.media_type === 'image' && !message.content && !message.text ? 'max-w-[75%]' : 'max-w-[75%] px-4 py-2.5 rounded-2xl'} ${
+                                message.media_type === 'image' && !message.content && !message.text ? '' : isOwn
                                   ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-br-md'
                                   : 'bg-white text-gray-800 rounded-bl-md shadow-sm border border-gray-100'
                               } ${message.status === 'sending' ? 'opacity-70' : ''}`}

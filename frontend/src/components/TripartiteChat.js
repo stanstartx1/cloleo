@@ -12,7 +12,8 @@ import { useAuth } from '../context/AuthContext';
 import { API_URL, WS_URL } from '../config/api';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
-import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
+import ChatAvatar from './ChatAvatar';
+import { publishConversationPhotos, publishProfilePhoto } from '../utils/profilePhotos';
 import { Badge } from './ui/badge';
 import { ScrollArea } from './ui/scroll-area';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
@@ -397,6 +398,10 @@ const TripartiteChat = ({ orderId, recipientType, recipientId, recipientName, is
       
       console.log('📱 [CHAT DEBUG] Messages fetched:', response.data);
       if (response.data && response.data.messages) {
+        if (response.data.conversation) publishConversationPhotos([response.data.conversation]);
+        for (const message of response.data.messages) {
+          if (message.sender_photo) publishProfilePhoto(message.sender_id, message.sender_photo);
+        }
         const pinMessages = response.data.messages.filter(m => m.is_system && m.content.includes('PIN'));
         if (pinMessages.length > 0) {
           console.log('🔐 [PIN DEBUG] Found PIN messages in chat:', pinMessages);
@@ -620,7 +625,7 @@ const TripartiteChat = ({ orderId, recipientType, recipientId, recipientName, is
   // Get user avatar based on role
   const getUserAvatar = (message) => {
     if (message.sender_id === user.id) {
-      return user.photo_url;
+      return user.profile_photo;
     }
     return message.sender_photo;
   };
@@ -650,10 +655,8 @@ const TripartiteChat = ({ orderId, recipientType, recipientId, recipientName, is
       <div className="bg-gradient-to-r from-blue-500 to-purple-500 text-white p-4 rounded-t-2xl flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="relative">
-            <Avatar className="w-10 h-10 border-2 border-white">
-              <AvatarImage src={recipientName ? `https://ui-avatars.com/api/?name=${recipientName}&background=random` : ''} />
-              <AvatarFallback>{recipientName?.[0] || 'U'}</AvatarFallback>
-            </Avatar>
+            <ChatAvatar userId={recipientId} name={recipientName} photo={messages.find(m => m.sender_id === recipientId && m.sender_photo)?.sender_photo}
+              className="h-10 w-10" />
             {onlineUsers.includes(recipientId) && (
               <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-400 rounded-full border-2 border-white" />
             )}
@@ -751,13 +754,11 @@ const TripartiteChat = ({ orderId, recipientType, recipientId, recipientName, is
                   return (
                     <div key={message.id || index} className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}>
                       <div className={`flex gap-2 max-w-[80%] ${isOwn ? 'flex-row-reverse' : ''}`}>
-                        <Avatar className="w-8 h-8 shrink-0">
-                          <AvatarImage src={getUserAvatar(message)} />
-                          <AvatarFallback>{getUserName(message)[0]}</AvatarFallback>
-                        </Avatar>
+                        <ChatAvatar userId={message.sender_id} name={getUserName(message)} photo={getUserAvatar(message)}
+                          className="h-8 w-8 text-xs" />
                         <div className={`space-y-1 ${isOwn ? 'items-end' : 'items-start'}`}>
-                          <div className={`px-3 py-2 rounded-2xl ${
-                            isOwn 
+                          <div className={`${(message.message_type || message.media_type) === 'image' ? '' : 'px-3 py-2 rounded-2xl'} ${
+                            (message.message_type || message.media_type) === 'image' ? '' : isOwn
                               ? 'bg-gradient-to-r from-blue-500 to-purple-500 text-white' 
                               : 'bg-slate-100 text-slate-900'
                           }`}>

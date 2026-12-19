@@ -44,6 +44,18 @@ def convert_objectid_to_str(data):
         return data
 
 
+async def _add_conversation_profiles(conversations):
+    ids = {c.get(key) for c in conversations for key in ("customer_id", "seller_id") if c.get(key)}
+    users = await db.users.find({"id": {"$in": list(ids)}}, {"_id": 0, "id": 1, "profile_photo": 1}).to_list(None) if ids else []
+    photos = {u["id"]: u.get("profile_photo") for u in users}
+    for conversation in conversations:
+        for role in ("customer", "seller"):
+            uid = conversation.get(f"{role}_id")
+            if uid in photos:
+                conversation[f"{role}_avatar"] = photos[uid]
+    return conversations
+
+
 async def _add_conversation_product_details(conversations):
     """Include product and shop destinations for current and older conversations."""
     pending = [c for c in conversations if not c.get("kind") == "forum_direct"]
@@ -61,7 +73,7 @@ async def _add_conversation_product_details(conversations):
             conversation["seller_shop_slug"] = seller.get("shop_slug")
         if not conversation.get("product_type"):
             conversation["product_type"] = "dropshipped" if conversation.get("product_id") in dropshipped_ids else "enterprise" if seller.get("role") == "enterprise" else "product"
-    return conversations
+    return await _add_conversation_profiles(conversations)
 
 
 def _message_not_deleted_filter():
@@ -377,11 +389,6 @@ async def get_my_conversations(user: dict = Depends(get_current_user)):
             "id": conv["seller_id"] if conv["customer_id"] == user["id"] else conv["customer_id"],
             "role": conv.get("seller_type", "vendor") if conv["customer_id"] == user["id"] else "customer"
         }
-        # Add seller avatar if not present
-        if "seller_avatar" not in conv and conv.get("seller_id"):
-            seller = await db.users.find_one({"id": conv["seller_id"]}, {"_id": 0, "profile_photo": 1})
-            if seller:
-                conv["seller_avatar"] = seller.get("profile_photo")
     
     return {"conversations": await _add_conversation_product_details(conversations)}
 
@@ -417,6 +424,11 @@ async def get_conversation(conversation_id: str, user: dict = Depends(get_curren
         )
     
     await _add_conversation_product_details([conversation])
+    photos = {conversation.get("customer_id"): conversation.get("customer_avatar"),
+              conversation.get("seller_id"): conversation.get("seller_avatar")}
+    for message in messages:
+        if message.get("sender_id") in photos:
+            message["sender_photo"] = photos[message["sender_id"]]
     return {"conversation": conversation, "messages": messages}
 
 
@@ -1045,13 +1057,8 @@ async def vendor_get_conversations(user: dict = Depends(require_vendor)):
     
     for conv in conversations:
         conv["unread_count"] = conv.get("unread_seller", 0)
-        # Add customer avatar if not present (vendor sees customer's avatar)
-        if "customer_avatar" not in conv and conv.get("customer_id"):
-            customer = await db.users.find_one({"id": conv["customer_id"]}, {"_id": 0, "profile_photo": 1})
-            if customer:
-                conv["customer_avatar"] = customer.get("profile_photo")
     
-    return conversations
+    return await _add_conversation_profiles(conversations)
 
 
 # Dropshipper-specific routes
@@ -1067,13 +1074,8 @@ async def dropshipper_get_conversations(user: dict = Depends(require_dropshipper
     
     for conv in conversations:
         conv["unread_count"] = conv.get("unread_seller", 0)
-        # Add customer avatar if not present (dropshipper sees customer's avatar)
-        if "customer_avatar" not in conv and conv.get("customer_id"):
-            customer = await db.users.find_one({"id": conv["customer_id"]}, {"_id": 0, "profile_photo": 1})
-            if customer:
-                conv["customer_avatar"] = customer.get("profile_photo")
     
-    return conversations
+    return await _add_conversation_profiles(conversations)
 
 
 # Revendeur-specific routes
@@ -1091,13 +1093,8 @@ async def revendeur_get_conversations(user: dict = Depends(require_revendeur)):
     
     for conv in conversations:
         conv["unread_count"] = conv.get("unread_seller", 0)
-        # Add customer avatar if not present (revendeur sees customer's avatar)
-        if "customer_avatar" not in conv and conv.get("customer_id"):
-            customer = await db.users.find_one({"id": conv["customer_id"]}, {"_id": 0, "profile_photo": 1})
-            if customer:
-                conv["customer_avatar"] = customer.get("profile_photo")
     
-    return conversations
+    return await _add_conversation_profiles(conversations)
 
 
 # Driver-specific routes
@@ -1113,10 +1110,5 @@ async def driver_get_conversations(user: dict = Depends(require_driver)):
     
     for conv in conversations:
         conv["unread_count"] = conv.get("unread_seller", 0)
-        # Add customer avatar if not present (driver sees customer's avatar)
-        if "customer_avatar" not in conv and conv.get("customer_id"):
-            customer = await db.users.find_one({"id": conv["customer_id"]}, {"_id": 0, "profile_photo": 1})
-            if customer:
-                conv["customer_avatar"] = customer.get("profile_photo")
     
-    return conversations
+    return await _add_conversation_profiles(conversations)

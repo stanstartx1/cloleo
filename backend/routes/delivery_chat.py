@@ -196,6 +196,14 @@ async def get_order_conversation(order_id: str, user: dict = Depends(get_current
                 "product_image": item.get("product_image") or item.get("image"),
                 "product_price_fcfa": item.get("price_fcfa") or item.get("price"),
             })
+        sender_ids = {m.get("sender_id") for m in messages if m.get("sender_id")}
+        sender_ids.update(filter(None, (participants.get("customer_id"), participants.get("seller_id"), participants.get("driver_id"))))
+        profiles = await db.users.find({"id": {"$in": list(sender_ids)}}, {"_id": 0, "id": 1, "profile_photo": 1}).to_list(None)
+        photos = {profile["id"]: profile.get("profile_photo") for profile in profiles}
+        for role in ("customer", "seller", "driver"):
+            conv_clean[f"{role}_avatar"] = photos.get(participants.get(f"{role}_id"))
+        for message in messages:
+            message["sender_photo"] = photos.get(message.get("sender_id"))
         messages_clean = convert_objid(messages)
         return {"conversation": conv_clean, "messages": messages_clean, "order_id": order_id}
     except Exception as e:

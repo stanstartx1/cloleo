@@ -8216,6 +8216,22 @@ async def upload_profile_photo(file: UploadFile = File(...), user: dict = Depend
 
     await db.users.update_one({"id": user["id"]}, {"$set": {"profile_photo": url, "updated_at": _utc()}})
 
+    uid = user["id"]
+    conversations = await db.conversations.find(
+        {"$or": [{"customer_id": uid}, {"seller_id": uid}]},
+        {"_id": 0, "customer_id": 1, "seller_id": 1}
+    ).to_list(None)
+    delivery = await db.delivery_conversations.find(
+        {"participants": uid}, {"_id": 0, "participants": 1}
+    ).to_list(None)
+    recipients = {uid}
+    for conversation in conversations:
+        recipients.update(filter(None, (conversation.get("customer_id"), conversation.get("seller_id"))))
+    for conversation in delivery:
+        recipients.update(conversation.get("participants") or [])
+    for recipient in recipients.intersection(manager.user_connections):
+        await manager.send_to_user(recipient, {"type": "profile_photo_updated", "user_id": uid, "profile_photo": url})
+
     return {"url": url}
 
 

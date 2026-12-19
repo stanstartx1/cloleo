@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MessageCircle, Package, Search, Trash2 } from 'lucide-react';
-import MediaImg from './MediaImg';
+import ChatAvatar from './ChatAvatar';
 
 const priceLabel = (conversation) => {
   const price = conversation.product_promo_price_fcfa || conversation.product_price_fcfa;
@@ -65,10 +65,10 @@ export function ConversationList({ conversations = [], userId, activeId, onSelec
           const name = participantName(c, userId);
           const avatar = c.seller_id === userId ? c.customer_avatar : c.seller_avatar;
           return <div key={c.id} className={`relative rounded-xl border ${activeId === c.id ? 'border-orange-400' : 'border-slate-700'} bg-[#1d2b3e]`}>
-            <button type="button" onClick={() => onSelect(c)} className={`flex w-full items-start gap-3 p-3 text-left hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400 rounded-xl ${onDelete ? "pr-8" : ""}`}>
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-orange-400 bg-gradient-to-br from-purple-600 to-orange-500 text-lg font-bold text-white">
-                {avatar ? <MediaImg src={avatar} alt="" className="h-full w-full object-cover" /> : name.charAt(0).toUpperCase()}
-              </span>
+            <span className="absolute left-3 top-3 z-10">
+              <ChatAvatar userId={c.seller_id === userId ? c.customer_id : c.seller_id} photo={avatar} name={name} className="h-11 w-11" />
+            </span>
+            <button type="button" onClick={() => onSelect(c)} className={`flex w-full items-start gap-3 p-3 pl-[4.25rem] text-left hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400 rounded-xl ${onDelete ? "pr-8" : ""}`}>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center justify-between gap-2"><span className="truncate font-semibold">{name}</span><span className="shrink-0 text-xs text-slate-400">{dateLabel(c.last_message_at || c.updated_at || c.created_at)}</span></span>
                 {c.product_name && <span className="mt-1 flex items-center gap-1.5 text-xs text-slate-300"><Package className="h-3.5 w-3.5 shrink-0 text-orange-300" /><span className="truncate">{c.product_name}</span>{priceLabel(c) && <span className="shrink-0 font-semibold">· {priceLabel(c)}</span>}</span>}

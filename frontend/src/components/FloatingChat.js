@@ -1,3 +1,5 @@
+import ChatParticipantAvatar from './ChatParticipantAvatar';
+import { publishProfilePhoto, publishConversationPhotos } from '../utils/profilePhotos';
 import { isOwnMessage } from '../utils/messageOwnership';
 import ChatImagePreview from './ChatImagePreview';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -227,6 +229,7 @@ export const ChatProvider = ({ children }) => {
         });
         if (currentToken.current !== token) return null;
         const list = Array.isArray(response.data) ? response.data : (response.data?.conversations || []);
+        publishConversationPhotos(list);
         setConversations(prev => [...list, ...prev.filter(c => c.order_id && !list.some(item => item.id === c.id))]);
         setUnreadCount(list.reduce((sum, c) => sum + (Number(c.unread_count) || 0), 0));
         return list;
@@ -300,7 +303,11 @@ export const ChatProvider = ({ children }) => {
     try {
       wsCleanup = createGlobalRealtime({
         token,
+        onReconnect: () => fetchConversations(),
         onEvent: (event) => {
+          if (event.type === 'profile_photo_updated') {
+            publishProfilePhoto(event.user_id, event.profile_photo);
+          }
           if (event.type === 'new_message') {
             // Refresh conversations to update unread counts
             fetchConversations();
@@ -961,6 +968,7 @@ const FloatingChat = () => {
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex min-h-12 items-center gap-3 border-b border-slate-200 px-3">
             <button type="button" onClick={() => { stopTyping(); setActiveConversationId(null); }} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100" aria-label="Retour aux conversations">←</button>
+            <ChatParticipantAvatar conversation={activeConversation} user={user} name={participantName(activeConversation, user?.id)} />
             <span className="min-w-0 truncate font-semibold text-slate-900">{participantName(activeConversation, user?.id)}</span>
           </div>
           <ConversationProduct conversation={activeConversation} userId={user?.id} onNavigate={closeChat} />
@@ -981,9 +989,11 @@ const FloatingChat = () => {
                         isOwn ? "ml-auto flex-row-reverse" : "ml-0"
                       }`}
                     >
+                      <ChatParticipantAvatar conversation={activeConversation} user={user} senderId={m.sender_id}
+                        name={m.sender_name} className="h-7 w-7 text-xs" />
                       <div
-                        className={`px-3 py-2 rounded-xl text-xs ${
-                          isOwn ? "bg-fuchsia-600 text-white" : "bg-slate-100 text-slate-800"
+                        className={`${(m.media_type || m.message_type) === 'image' && !m.content && !m.text ? 'text-xs' : 'px-3 py-2 rounded-xl text-xs'} ${
+                          (m.media_type || m.message_type) === 'image' && !m.content && !m.text ? '' : isOwn ? "bg-fuchsia-600 text-white" : "bg-slate-100 text-slate-800"
                         }`}
                       >
                         {(m.media_type || m.message_type) === 'image' && (

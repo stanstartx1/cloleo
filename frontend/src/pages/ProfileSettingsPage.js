@@ -1,3 +1,4 @@
+import { publishProfilePhoto } from '../utils/profilePhotos';
 ﻿import { API_URL, API_BASE, WS_URL } from '../config/api';
 import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -160,6 +161,7 @@ const ProfileSettingsPage = () => {
         }
       });
       
+      publishProfilePhoto(user?.id, response.data.url);
       if (updateUser) {
         updateUser({ profile_photo: response.data.url });
       }
