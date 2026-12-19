@@ -8,13 +8,15 @@ import {
   Scissors, Dumbbell, Bike, Trophy, Users, Mountain, 
   Book, Shield, ShoppingCart, Leaf, Zap, Armchair, 
   Building2, Utensils, ArrowRight, MessageSquare, X, Menu,
-  Flame, Star, TrendingUp, Moon, Sun, Filter, Zap as Lightning
+  Flame, Star, TrendingUp, Filter, Zap as Lightning
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
 import { API_URL } from '../config/api';
+import { useTheme } from '../context/ThemeContext';
+import ThemeToggle from './ThemeToggle';
 
 const API = API_URL;
 
@@ -23,7 +25,8 @@ const MegaMenu = () => {
   const { t, categoryName } = useLanguage();
   const [activeCategory, setActiveCategory] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
+  const { theme } = useTheme();
+  const darkMode = theme === 'dark';
   const [slideIndex, setSlideIndex] = useState(0);
   const [recommendedCategories, setRecommendedCategories] = useState([]);
   const [categoryStats, setCategoryStats] = useState({});
@@ -37,14 +40,6 @@ const MegaMenu = () => {
     { text: t('mega.slides')[1], accent: 'from-blue-500 to-indigo-500' },
     { text: t('mega.slides')[2], accent: 'from-violet-500 to-fuchsia-500' },
   ];
-
-  // Load dark mode preference
-  useEffect(() => {
-    const savedTheme = localStorage.getItem('theme');
-    if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-      setDarkMode(true);
-    }
-  }, []);
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -419,17 +414,7 @@ const MegaMenu = () => {
                 </Link>
               ) : <div className="w-0" aria-hidden="true" />}
 
-              {/* Dark Mode Toggle */}
-              <button
-                onClick={() => {
-                  setDarkMode(!darkMode);
-                  localStorage.setItem('theme', darkMode ? 'light' : 'dark');
-                }}
-                className={`p-2 rounded-lg ${hoverBg} transition-colors`}
-                aria-label={darkMode ? 'Activer le mode clair' : 'Activer le mode sombre'}
-              >
-                {darkMode ? <Sun className="w-5 h-5 text-yellow-400" /> : <Moon className="w-5 h-5 text-gray-600" />}
-              </button>
+              <ThemeToggle />
 
               {/* Special Offers */}
               <Link
@@ -481,16 +466,7 @@ const MegaMenu = () => {
               </Link>
             ) : <div className="flex-1" aria-hidden="true" />}
 
-            {/* Dark Mode Toggle Mobile */}
-            <button
-              onClick={() => {
-                setDarkMode(!darkMode);
-                localStorage.setItem('theme', darkMode ? 'light' : 'dark');
-              }}
-              className={`p-2 rounded-lg ${hoverBg}`}
-            >
-              {darkMode ? <Sun className="w-5 h-5 text-yellow-400" /> : <Moon className="w-5 h-5 text-gray-600" />}
-            </button>
+            <ThemeToggle />
           </div>
           <div className="relative h-8 overflow-hidden border-t border-gray-100">
             <AnimatePresence mode="wait">

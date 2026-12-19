@@ -1,6 +1,6 @@
 import { WalletProvider } from "./context/WalletContext";
 ﻿import { API_URL, API_BASE, WS_URL } from './config/api';
-import React, { useEffect, Suspense } from "react";
+import React, { useEffect, useLayoutEffect, Suspense } from "react";
 import "@/App.css";
 import { BrowserRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
 import { Toaster } from "sonner";
@@ -41,6 +41,9 @@ import { CartProvider } from "./context/CartContext";
 import { FavoritesProvider } from "./context/FavoritesContext";
 import { LanguageProvider } from "./context/LanguageContext";
 import { ChatProvider } from "./components/FloatingChat";
+import { ThemeProvider, useTheme } from './context/ThemeContext';
+import ThemeToggle from './components/ThemeToggle';
+import { useLocation } from 'react-router-dom';
 import RouteScrollManager from "./components/RouteScrollManager";
 
 // Layout
@@ -439,29 +442,41 @@ const AppRoutes = () => {
   );
 };
 
+// Dashboards have their own navigation, so expose the same theme control there.
+function ThemeRouteControls() {
+  const { pathname } = useLocation();
+  const dashboard = /^\/(admin|vendeur|livreur|revendeur|enterprise)(\/|$)/.test(pathname)
+    && !/^\/enterprise\/(profile|shop)(\/|$)/.test(pathname);
+  const standalone = dashboard || /^\/(connexion|inscription|support|devenir-)/.test(pathname);
+  useLayoutEffect(() => {
+    document.documentElement.dataset.dashboard = dashboard ? 'true' : 'false';
+    return () => { delete document.documentElement.dataset.dashboard; };
+  }, [dashboard]);
+  return standalone ? <ThemeToggle floating /> : null;
+}
+
+function ThemedToaster() {
+  const { theme } = useTheme();
+  return <Toaster position="bottom-right" theme={theme} richColors closeButton
+    toastOptions={{ style: { fontFamily: 'Work Sans, sans-serif' } }} />;
+}
+
 function App() {
   return (
+    <ThemeProvider>
     <AuthProvider>
       <WalletProvider>
       <LanguageProvider>
         <CartProvider>
           <FavoritesProvider>
             <BrowserRouter>
+              <ThemeRouteControls />
               <RouteScrollManager />
               <ChatProvider>
                 <AppRoutes />
                 <MobileBottomNav />
                 <FloatingChat />
-                <Toaster
-                  position="bottom-right"
-                  richColors
-                  closeButton
-                  toastOptions={{
-                    style: {
-                      fontFamily: 'Work Sans, sans-serif',
-                    },
-                  }}
-                />
+                <ThemedToaster />
               </ChatProvider>
             </BrowserRouter>
           </FavoritesProvider>
@@ -469,6 +484,7 @@ function App() {
       </LanguageProvider>
       </WalletProvider>
     </AuthProvider>
+    </ThemeProvider>
   );
 }
 

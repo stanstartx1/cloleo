@@ -10,6 +10,7 @@ import {
   ArrowLeft, Edit2, Upload
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/card';
@@ -21,6 +22,7 @@ const API = API_URL;
 
 const ProfileSettingsPage = () => {
   const navigate = useNavigate();
+  const { preference, setTheme } = useTheme();
   const { user, token, updateUser } = useAuth();
   const fileInputRef = useRef(null);
   const settingsRef = useRef(null);
@@ -240,6 +242,21 @@ const ProfileSettingsPage = () => {
 
           {/* Profile Tab */}
           <TabsContent value="profile">
+            <Card className="mb-4">
+              <CardHeader>
+                <CardTitle>Apparence</CardTitle>
+                <CardDescription>Choisissez le thème de Cloléo sur cet appareil.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <label htmlFor="theme-preference" className="block text-sm font-medium mb-2">Thème</label>
+                <select id="theme-preference" value={preference} onChange={event => setTheme(event.target.value)}
+                  className="rounded-md border bg-background text-foreground px-3 py-2">
+                  <option value="system">Automatique selon l’appareil</option>
+                  <option value="light">Clair</option>
+                  <option value="dark">Sombre</option>
+                </select>
+              </CardContent>
+            </Card>
             <Card>
               <CardHeader>
                 <CardTitle>Informations personnelles</CardTitle>

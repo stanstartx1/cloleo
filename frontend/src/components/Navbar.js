@@ -1,5 +1,6 @@
+import ThemeToggle from './ThemeToggle';
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { 
   ShoppingCart, Heart, Search, Menu, X, ChevronDown, User, Store, 
   Crown, LogOut, Truck, MessageCircle, Bell, Settings, Eye, 
@@ -282,6 +283,7 @@ const SearchMegaMenu = ({ isOpen, onClose, onSearch, searchQuery, setSearchQuery
 
 const Navbar = () => {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { openSupport } = useChat();
   const { cart } = useCart();
   const { user, isAuthenticated, isVendor, isAdmin, isDriver, isDropshipper: isRevendeur, isEnterprise, isCustomer, logout } = useAuth();
@@ -480,6 +482,7 @@ const Navbar = () => {
 
             {/* ── Actions ── */}
             <div className="ml-auto flex items-center gap-3 shrink-0" style={{ overflow: 'visible' }}>
+              {pathname === '/mes-messages' && <div className="lg:hidden"><ThemeToggle /></div>}
               <LanguageSwitcher />
               
               {/* Bouton recherche mobile */}

@@ -58,6 +58,7 @@
     "zod": "^3.24.4"
   },
   "scripts": {
+    "prebuild": "python3 scripts/generate-theme-css.py",
     "start": "craco start",
     "build": "craco build",
     "test": "craco test"
