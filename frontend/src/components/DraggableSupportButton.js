@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Headphones } from 'lucide-react';
+import { createPortal } from 'react-dom';
 
 const STORAGE_KEY = 'cloleo_support_position';
 const EDGE = 8;
@@ -14,12 +15,19 @@ export function clampPosition(x, y, bounds) {
 function getBounds(element) {
   const nav = document.querySelector('.mobile-bottom-nav');
   const navRect = nav?.getBoundingClientRect();
-  const bottom = navRect && navRect.height > 0 && navRect.bottom >= window.innerHeight - 2
-    ? navRect.top : window.innerHeight;
+  const viewport = window.visualViewport;
+  const left = viewport?.offsetLeft || 0;
+  const top = viewport?.offsetTop || 0;
+  const right = left + (viewport?.width || window.innerWidth);
+  const visibleBottom = top + (viewport?.height || window.innerHeight);
+  const bottom = navRect && navRect.height > 0 && navRect.top < visibleBottom &&
+    navRect.bottom >= visibleBottom - 2 ? navRect.top : visibleBottom;
+  const minX = left + EDGE;
+  const minY = top + EDGE;
   return {
-    minX: EDGE, minY: EDGE,
-    maxX: Math.max(EDGE, window.innerWidth - element.offsetWidth - EDGE),
-    maxY: Math.max(EDGE, bottom - element.offsetHeight - EDGE)
+    minX, minY,
+    maxX: Math.max(minX, right - element.offsetWidth - EDGE),
+    maxY: Math.max(minY, bottom - element.offsetHeight - EDGE)
   };
 }
 
@@ -38,12 +46,13 @@ function toFraction(point, bounds) {
   };
 }
 
-export default function DraggableSupportButton({ onOpen }) {
+export default function DraggableSupportButton({ onOpen, routeKey }) {
   const button = useRef(null);
   const drag = useRef(null);
   const positionRef = useRef(null);
   const fraction = useRef(null);
   const moved = useRef(false);
+  const frame = useRef(null);
   const [position, setPosition] = useState(null);
   const [dragging, setDragging] = useState(false);
 
@@ -77,33 +86,63 @@ export default function DraggableSupportButton({ onOpen }) {
     update();
     window.addEventListener('resize', update);
     window.visualViewport?.addEventListener('resize', update);
+    window.visualViewport?.addEventListener('scroll', update);
     return () => {
       window.removeEventListener('resize', update);
       window.visualViewport?.removeEventListener('resize', update);
+      window.visualViewport?.removeEventListener('scroll', update);
+      if (frame.current !== null) window.cancelAnimationFrame(frame.current);
     };
-  }, []);
+  }, [routeKey]);
 
   const onPointerDown = event => {
     if (!event.isPrimary || event.button !== 0) return;
     const rect = button.current.getBoundingClientRect();
-    drag.current = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x: rect.left, y: rect.top };
+    drag.current = {
+      id: event.pointerId, startX: event.clientX, startY: event.clientY,
+      x: rect.left, y: rect.top, bounds: getBounds(button.current), latest: null
+    };
     moved.current = false;
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
   const onPointerMove = event => {
     const start = drag.current;
     if (!start || event.pointerId !== start.id) return;
-    const dx = event.clientX - start.startX;
-    const dy = event.clientY - start.startY;
+    const samples = event.nativeEvent.getCoalescedEvents?.();
+    const sample = samples?.length ? samples[samples.length - 1] : event;
+    const dx = sample.clientX - start.startX;
+    const dy = sample.clientY - start.startY;
     if (!moved.current && Math.hypot(dx, dy) < 6) return;
-    moved.current = true;
-    setDragging(true);
-    place(clampPosition(start.x + dx, start.y + dy, getBounds(button.current)));
+    if (!moved.current) {
+      moved.current = true;
+      setDragging(true);
+    }
+    start.latest = clampPosition(start.x + dx, start.y + dy, start.bounds);
+    if (frame.current !== null) return;
+    frame.current = window.requestAnimationFrame(() => {
+      frame.current = null;
+      if (!drag.current?.latest || !button.current) return;
+      const point = drag.current.latest;
+      button.current.style.transform = `translate3d(${point.x - start.x}px, ${point.y - start.y}px, 0)`;
+    });
   };
   const finishDrag = event => {
-    if (!drag.current || event.pointerId !== drag.current.id) return;
+    const start = drag.current;
+    if (!start || event.pointerId !== start.id) return;
+    if (frame.current !== null) {
+      window.cancelAnimationFrame(frame.current);
+      frame.current = null;
+    }
+    if (moved.current && start.latest && button.current) {
+      const point = clampPosition(start.latest.x, start.latest.y, getBounds(button.current));
+      // Commit the final coordinates before clearing the temporary transform.
+      button.current.style.left = `${point.x}px`;
+      button.current.style.top = `${point.y}px`;
+      button.current.style.transform = '';
+      place(point);
+      save();
+    }
     drag.current = null;
-    if (moved.current) save();
     setDragging(false);
   };
   const onKeyDown = event => {
@@ -118,9 +157,9 @@ export default function DraggableSupportButton({ onOpen }) {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(fraction.current)); } catch {}
   };
 
-  return <button ref={button} type="button"
-    className={`fixed z-[90] flex h-14 w-14 touch-none select-none items-center justify-center rounded-full bg-orange-600 text-white shadow-lg hover:bg-orange-700 ${dragging ? 'cursor-grabbing shadow-xl' : 'cursor-grab'} ${position ? '' : 'support-button-default'}`}
-    style={position ? { left: position.x, top: position.y } : undefined}
+  return createPortal(<button ref={button} type="button"
+    className={`fixed z-[110] flex h-14 w-14 touch-none select-none items-center justify-center rounded-full bg-orange-600 text-white shadow-lg hover:bg-orange-700 ${dragging ? 'cursor-grabbing shadow-xl' : 'cursor-grab'} ${position ? '' : 'support-button-default'}`}
+    style={position ? { left: position.x, top: position.y, willChange: dragging ? 'transform' : undefined } : undefined}
     onPointerDown={onPointerDown} onPointerMove={onPointerMove}
     onPointerUp={finishDrag} onPointerCancel={finishDrag} onLostPointerCapture={finishDrag}
     onKeyDown={onKeyDown} onContextMenu={event => event.preventDefault()}
@@ -132,5 +171,5 @@ export default function DraggableSupportButton({ onOpen }) {
     aria-label="Contacter le support Cloléo" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
     title="Support Cloléo · Glissez ou utilisez les flèches pour déplacer">
     <Headphones className="h-7 w-7 pointer-events-none" />
-  </button>;
+  </button>, document.body);
 }

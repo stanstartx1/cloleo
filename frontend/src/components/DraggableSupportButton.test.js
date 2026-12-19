@@ -18,7 +18,7 @@ test('dragging moves the button without opening support', () => {
     left: 100, top: 100, right: 156, bottom: 156, width: 56, height: 56
   });
   act(() => root.render(<DraggableSupportButton onOpen={onOpen} />));
-  const button = container.querySelector('button');
+  const button = document.body.querySelector('[aria-label="Contacter le support Cloléo"]');
   const pointer = (type, x, y) => {
     const event = new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y });
     Object.defineProperties(event, { pointerId: { value: 1 }, isPrimary: { value: true } });
@@ -44,3 +44,38 @@ test('dragging moves the button without opening support', () => {
   rect.mockRestore();
   localStorage.clear();
 });
+
+test('remains movable across messaging, product and wallet navigation', () => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  localStorage.clear();
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  const rect = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+    left: 100, top: 100, right: 156, bottom: 156, width: 56, height: 56
+  });
+  act(() => root.render(<RouteFixture />));
+  const button = document.body.querySelector('[aria-label="Contacter le support Cloléo"]');
+  for (const page of ['Produit', 'Wallet', 'Messagerie']) {
+    act(() => container.querySelector(`button[data-page="${page}"]`).click());
+    expect(container.querySelector('[data-current-page]').textContent).toBe(page);
+    expect(document.body.contains(button)).toBe(true);
+    const previous = parseFloat(button.style.left);
+    act(() => button.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })));
+    expect(parseFloat(button.style.left)).toBe(previous + 12);
+  }
+  act(() => root.unmount());
+  container.remove();
+  rect.mockRestore();
+  localStorage.clear();
+});
+
+function RouteFixture() {
+  const [page, setPage] = React.useState('Messagerie');
+  return <>
+    {['Messagerie', 'Produit', 'Wallet'].map(name =>
+      <button key={name} data-page={name} onClick={() => setPage(name)}>{name}</button>)}
+    <div data-current-page>{page}</div>
+    <DraggableSupportButton onOpen={() => {}} />
+  </>;
+}

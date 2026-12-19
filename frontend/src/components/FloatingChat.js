@@ -9,7 +9,7 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { toast } from "sonner";
 import { useAuth } from "../context/AuthContext";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 const ChatContext = createContext(null);
 import { API_URL, WS_URL } from '../config/api';
@@ -461,6 +461,7 @@ export const useChat = () => {
 };
 
 const FloatingChat = () => {
+  const location = useLocation();
   const { user, token, isAuthenticated } = useAuth();
   const { isOpen, supportOpening, closeChat, conversations, activeConversationId, openConversation, openSupport, refreshConversations, setActiveConversationId, unreadCount, orderConversationId } = useChat();
   const [messages, setMessages] = useState([]);
@@ -926,7 +927,7 @@ const FloatingChat = () => {
 
   if (!isOpen) {
     return (
-      <DraggableSupportButton onOpen={openSupport} />
+      <DraggableSupportButton onOpen={openSupport} routeKey={location.key} />
     );
   }
 
