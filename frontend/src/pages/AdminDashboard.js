@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import MediaImg from '../components/MediaImg';
 import SupportAvatar from '../components/SupportAvatar';
+import AdminSupportInbox from '../components/AdminSupportInbox';
 import { 
   Users, Package, DollarSign, Clock, CheckCircle, XCircle, TrendingUp,
   Store, Crown, Search, Eye, Ban, Check, X, Settings, Truck, MapPin,
@@ -34,7 +35,7 @@ const SIDEBAR_ITEMS = [
   { id: 'enterprises', label: 'Entreprises', icon: Building2, color: 'text-green-400' },
   { id: 'products', label: 'Produits', icon: Package, color: 'text-green-400' },
   { id: 'messages', label: 'Messages', icon: MessageCircle, color: 'text-fuchsia-400' },
-  { id: 'support', label: 'Support', icon: SupportAvatar, color: 'text-purple-500' },
+  { id: 'support', label: 'Assistance', icon: SupportAvatar, color: 'text-purple-500' },
   { id: 'categories', label: 'Catégories', icon: Cog, color: 'text-teal-400' },
   { id: 'transactions', label: 'Transactions', icon: CreditCard, color: 'text-emerald-400' },
   { id: 'plans', label: 'Plans abonnement', icon: Crown, color: 'text-yellow-400' },
@@ -688,7 +689,7 @@ const AdminDashboard = () => {
       case 'messages':
         return <AdminMessagesSection userId={user?.id} conversations={adminConversations} onRefresh={fetchAdminConversations} onOpenConversation={handleOpenConversation} />;
       case 'support':
-        return <SupportSection supportRequests={supportRequests}
+        return <AdminSupportInbox supportRequests={supportRequests}
           conversations={adminConversations.filter(c => c.kind === 'support' && c.customer_id !== user?.id)}
           onOpenConversation={handleOpenConversation}
           onRefresh={() => { fetchSupportRequests(); fetchAdminConversations(); }} />;
@@ -2474,92 +2475,6 @@ const AdminMessagesSection = ({ conversations, userId, onRefresh, onOpenConversa
         headerAction={<Button variant="outline" size="sm" onClick={onRefresh}><RefreshCw className="mr-2 h-4 w-4" /> Actualiser</Button>} />
     </div>
   </div>;
-};
-
-const SupportSection = ({ supportRequests, conversations, onOpenConversation, onRefresh }) => {
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold">Demandes de Support ({supportRequests.length})</h2>
-        <Button variant="outline" onClick={onRefresh}>
-          <RefreshCw className="w-4 h-4 mr-2" /> Actualiser
-        </Button>
-      </div>
-
-      <section className="rounded-xl border border-slate-700 bg-slate-800 p-4">
-        <h3 className="mb-3 font-semibold">Conversations de support</h3>
-        {conversations.length === 0 ? <p className="text-sm text-slate-400">Aucune conversation attribuée pour le moment.</p> :
-          <div className="space-y-2">{conversations.map(conversation =>
-            <button key={conversation.id} type="button" onClick={() => onOpenConversation(conversation)}
-              className="flex w-full items-center justify-between gap-3 rounded-lg border border-slate-700 p-3 text-left hover:bg-slate-700">
-              <span className="min-w-0"><span className="block font-semibold">{conversation.customer_name || 'Utilisateur'}</span>
-                <span className="block truncate text-sm text-slate-400">{conversation.last_message || 'Nouvelle conversation'}</span></span>
-              <span className="flex items-center gap-2 text-sm text-purple-300">
-                {Number(conversation.unread_seller) > 0 && <span className="rounded-full bg-purple-600 px-2 py-0.5 text-white">{conversation.unread_seller}</span>}
-                Répondre <ChevronRight className="h-4 w-4" />
-              </span>
-            </button>)}</div>}
-      </section>
-
-      <div className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
-        <div className="overflow-x-auto touch-scroll-x">
-          <table className="w-full">
-            <thead className="bg-slate-700/50">
-              <tr>
-                <th className="text-left p-4 text-sm font-medium text-slate-400">Client</th>
-                <th className="text-left p-4 text-sm font-medium text-slate-400">Catégorie</th>
-                <th className="text-left p-4 text-sm font-medium text-slate-400">Sujet</th>
-                <th className="text-left p-4 text-sm font-medium text-slate-400">Message</th>
-                <th className="text-left p-4 text-sm font-medium text-slate-400">Date</th>
-                <th className="text-left p-4 text-sm font-medium text-slate-400">Statut</th>
-                <th className="text-left p-4 text-sm font-medium text-slate-400">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {supportRequests.map((request) => (
-                <tr key={request._id} className="border-t border-slate-700 hover:bg-slate-700/20">
-                  <td className="p-4">
-                    <div>
-                      <p className="font-medium">{request.name}</p>
-                      <p className="text-xs text-slate-400">{request.email}</p>
-                      {request.user_id !== 'Guest' && (
-                        <p className="text-xs text-purple-400">ID: {request.user_id}</p>
-                      )}
-                    </div>
-                  </td>
-                  <td className="p-4">
-                    <span className="bg-purple-500/20 text-purple-300 text-xs px-2 py-1 rounded-full">
-                      {request.category}
-                    </span>
-                  </td>
-                  <td className="p-4 text-sm text-slate-300">{request.subject}</td>
-                  <td className="p-4 text-sm text-slate-300 max-w-xs truncate">{request.message}</td>
-                  <td className="p-4 text-sm text-slate-400">
-                    {request.created_at ? new Date(request.created_at).toLocaleString('fr-FR') : '-'}
-                  </td>
-                  <td className="p-4">
-                    {request.email_sent ? (
-                      <span className="bg-green-500/20 text-green-300 text-xs px-2 py-1 rounded-full">Email envoyé</span>
-                    ) : (
-                      <span className="bg-yellow-500/20 text-yellow-300 text-xs px-2 py-1 rounded-full">En attente</span>
-                    )}
-                  </td>
-                  <td className="p-4">
-                    {request.email ? <Button variant="outline" size="sm" onClick={() => window.open(`mailto:${request.email}?subject=Re: ${request.subject}`, '_blank')}>
-                      <MessageCircle className="w-4 h-4 mr-2" /> Répondre
-                    </Button> : <span className="text-xs text-slate-400">Sans adresse de réponse</span>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {supportRequests.length === 0 && (
-          <div className="p-12 text-center text-slate-500">Aucune demande de support pour le moment</div>
-        )}
-      </div>
-    </div>
-  );
 };
 
 // ──────────────────────────────────────────────────────────────
