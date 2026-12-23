@@ -11,6 +11,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../co
 import { Badge } from '../components/ui/badge';
 import { useAuth } from '../context/AuthContext';
 import SupportWorkspace from '../components/SupportWorkspace';
+import ThemeToggle from '../components/ThemeToggle';
+import '../components/SupportWorkspace.css';
 
 const API = process.env.REACT_APP_BACKEND_URL || 'https://cloleo.com';
 
@@ -78,7 +80,7 @@ const SupportPage = () => {
 
   if (success) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-orange-50">
+      <div className="support-guest min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-orange-50">
         <div className="container mx-auto px-4 py-8">
           <div className="max-w-2xl mx-auto">
             <Card className="bg-white shadow-2xl border-0">
@@ -116,7 +118,7 @@ const SupportPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-orange-50">
+    <div className="support-guest min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-orange-50">
       {/* Header */}
       <header className="bg-white shadow-lg sticky top-0 z-50">
         <div className="container mx-auto px-4 py-4">
@@ -137,6 +139,7 @@ const SupportPage = () => {
               </div>
             </div>
             <div className="flex items-center gap-2">
+              <ThemeToggle />
               <Headphones className="w-5 h-5 text-purple-600" />
               <Badge className="bg-purple-100 text-purple-700 border-purple-200">
                 24/7

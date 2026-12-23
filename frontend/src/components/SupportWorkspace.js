@@ -3,6 +3,8 @@ import axios from 'axios';
 import { ArrowLeft, Headphones, Send, ShieldCheck, RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ChatAvatar from './ChatAvatar';
+import ThemeToggle from './ThemeToggle';
+import './SupportWorkspace.css';
 import { API_URL } from '../config/api';
 import { createChatRealtime } from '../services/chatRealtime';
 import { useConversationActivity } from '../hooks/useConversationActivity';
@@ -38,11 +40,38 @@ export default function SupportWorkspace({ user, token, categories }) {
   const [attempt, setAttempt] = useState(0);
   const [connected, setConnected] = useState(false);
   const [typing, setTyping] = useState(false);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const workspaceRef = useRef(null);
   const scrollRef = useRef(null);
   const conversationRef = useRef(null);
   const nearBottom = useRef(true);
   const headers = useCallback(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token]);
   const { notifyTyping, stopTyping } = useConversationActivity(conversation?.id, token);
+
+  // Track the visible viewport and the actual navigation height on phones.
+  useEffect(() => {
+    const workspace = workspaceRef.current;
+    if (!workspace) return undefined;
+    const nav = document.querySelector('.mobile-bottom-nav');
+    const viewport = window.visualViewport;
+    const update = () => {
+      workspace.style.setProperty('--support-viewport-height', `${viewport?.height || window.innerHeight}px`);
+      workspace.style.setProperty('--support-viewport-top', `${viewport?.offsetTop || 0}px`);
+      if (nav) workspace.style.setProperty('--support-nav-height', `${nav.getBoundingClientRect().height}px`);
+    };
+    update();
+    const observer = nav && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
+    if (nav) observer?.observe(nav);
+    window.addEventListener('resize', update);
+    viewport?.addEventListener('resize', update);
+    viewport?.addEventListener('scroll', update);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', update);
+      viewport?.removeEventListener('resize', update);
+      viewport?.removeEventListener('scroll', update);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -143,22 +172,29 @@ export default function SupportWorkspace({ user, token, categories }) {
     } finally { setSending(false); }
   };
 
-  return <div className="min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-orange-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
+  return <div ref={workspaceRef} className="support-workspace min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-orange-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
     <header className="sticky top-0 z-40 border-b bg-card shadow-sm">
-      <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
+      <div className="support-header mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
         <button type="button" onClick={() => navigate(-1)} aria-label="Retour" className="rounded-lg p-2 hover:bg-muted"><ArrowLeft size={20} /></button>
         <Headphones className="text-purple-600" />
-        <div><h1 className="text-xl font-bold">Support Cloléo</h1><p className="text-xs text-muted-foreground">Nous sommes là pour vous aider</p></div>
+        <div className="min-w-0 flex-1"><h1 className="text-xl font-bold">Support Cloléo</h1><p className="text-xs text-muted-foreground">Nous sommes là pour vous aider</p></div>
+        <ThemeToggle />
       </div>
     </header>
-    <main className="mx-auto max-w-6xl px-3 py-5 sm:px-4">
-      <div className="mb-5 text-center">
+    <main className="support-main mx-auto max-w-6xl px-3 py-5 sm:px-4">
+      <div className="support-intro mb-5 text-center">
         <h2 className="text-2xl font-bold sm:text-3xl">Comment pouvons-nous vous aider ?</h2>
         <p className="mt-1 text-sm text-muted-foreground">Choisissez une catégorie et échangez avec l’équipe de support ici.</p>
       </div>
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(240px,1fr)_minmax(0,2fr)]">
-        <section className="rounded-2xl border bg-card p-4 shadow-sm">
-          <h3 className="mb-3 font-bold">Catégories d’aide</h3>
+      <div className="support-layout grid items-start gap-4 lg:grid-cols-[minmax(240px,1fr)_minmax(0,2fr)]">
+        <section className="support-categories rounded-2xl border bg-card p-4 shadow-sm">
+          <button type="button" aria-expanded={categoriesOpen} onClick={() => setCategoriesOpen(open => !open)}
+            className="support-category-toggle">
+            <span>Catégories d’aide <small>{categories.find(item => item.id === category)?.label}</small></span>
+            <span aria-hidden="true">{categoriesOpen ? '−' : '+'}</span>
+          </button>
+          <h3 className="support-category-title mb-3 font-bold">Catégories d’aide</h3>
+          <div className={`support-category-content ${categoriesOpen ? 'is-open' : ''}`}>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2">
             {categories.map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => selectCategory(id)}
               aria-pressed={category === id}
@@ -175,13 +211,14 @@ export default function SupportWorkspace({ user, token, categories }) {
               <input value={orderId} onChange={e => { setOrderId(e.target.value); setContextChanged(true); }}
                 className="mt-1 w-full rounded-lg border bg-background px-3 py-2 text-sm" placeholder="Numéro de commande" />
             </label>}
-            <button type="button" onClick={() => conversationRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            <button type="button" onClick={() => { setCategoriesOpen(false); conversationRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }}
               className="w-full rounded-lg bg-purple-600 px-3 py-2 text-sm font-semibold text-white lg:hidden">
               Aller à la conversation
             </button>
           </div>
+          </div>
         </section>
-        <section ref={conversationRef} className="flex h-[min(65dvh,560px)] min-h-[360px] scroll-mt-20 flex-col overflow-hidden rounded-2xl border bg-card shadow-sm lg:h-[min(680px,75vh)]">
+        <section ref={conversationRef} className="support-conversation flex h-[min(65dvh,560px)] min-h-[360px] scroll-mt-20 flex-col overflow-hidden rounded-2xl border bg-card shadow-sm lg:h-[min(680px,75vh)]">
           <div className="flex items-center gap-3 border-b p-3">
             <AdminAvatar conversation={conversation} size="h-11 w-11" />
             <div><h3 className="font-bold">Support Cloléo</h3><p className="text-xs text-muted-foreground">Équipe administratrice</p></div>
@@ -205,7 +242,7 @@ export default function SupportWorkspace({ user, token, categories }) {
           {error && <div role="alert" className="mx-3 mb-2 flex items-center gap-2 text-sm text-red-600">{error}
             {!conversationId && <button type="button" onClick={() => setAttempt(n => n + 1)} className="inline-flex items-center gap-1 underline"><RefreshCw size={14} /> Réessayer</button>}
           </div>}
-          <form onSubmit={send} className="flex items-end gap-2 border-t p-3">
+          <form onSubmit={send} className="support-composer flex shrink-0 items-end gap-2 border-t p-3">
             <textarea value={draft} onChange={e => { setDraft(e.target.value); notifyTyping(e.target.value); }}
               onBlur={stopTyping} rows={2} disabled={!conversationId || loading || sending}
               placeholder="Votre message…" aria-label="Votre message"

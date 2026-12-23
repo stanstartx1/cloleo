@@ -447,7 +447,7 @@ function ThemeRouteControls() {
   const { pathname } = useLocation();
   const dashboard = /^\/(admin|vendeur|livreur|revendeur|enterprise)(\/|$)/.test(pathname)
     && !/^\/enterprise\/(profile|shop)(\/|$)/.test(pathname);
-  const standalone = dashboard || /^\/(connexion|inscription|support|devenir-)/.test(pathname);
+  const standalone = dashboard || /^\/(connexion|inscription|devenir-)/.test(pathname);
   useLayoutEffect(() => {
     document.documentElement.dataset.dashboard = dashboard ? 'true' : 'false';
     return () => { delete document.documentElement.dataset.dashboard; };
