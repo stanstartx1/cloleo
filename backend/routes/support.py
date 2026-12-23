@@ -23,7 +23,7 @@ SMTP_PASSWORD = "L87413001@"
 
 class SupportRequest(BaseModel):
     name: str
-    email: EmailStr
+    email: Optional[EmailStr] = None
     subject: str
     category: str
     message: str
@@ -96,7 +96,8 @@ async def send_support_email(
             msg = MIMEMultipart('alternative')
             msg['From'] = SMTP_EMAIL  # Email d'authentification comme expéditeur
             msg['To'] = SUPPORT_EMAIL  # Email destinataire
-            msg['Reply-To'] = request.email  # Pour que l'admin puisse répondre directement
+            if request.email:
+                msg['Reply-To'] = request.email
             msg['Subject'] = f"[{request.category.upper()}] {request.subject} - {request.name}"
 
             # Create HTML email body
@@ -174,7 +175,7 @@ async def send_support_email(
                         
                         <div class="field">
                             <div class="label">Email du client</div>
-                            <div class="value">{request.email}</div>
+                            <div class="value">{request.email or 'Non renseigné'}</div>
                         </div>
                         
                         <div class="field">

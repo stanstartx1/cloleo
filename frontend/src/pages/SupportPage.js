@@ -19,7 +19,6 @@ const SupportPage = () => {
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
     name: user?.name || '',
-    email: user?.email || '',
     subject: '',
     category: 'general',
     message: '',
@@ -61,8 +60,7 @@ const SupportPage = () => {
         setSuccess(true);
         setFormData({
           name: user?.name || '',
-          email: user?.email || '',
-          subject: '',
+                subject: '',
           category: 'general',
           message: '',
           order_id: ''
@@ -92,9 +90,9 @@ const SupportPage = () => {
                   Message envoyé avec succès !
                 </h2>
                 <p className="text-gray-600 mb-8">
-                  Notre équipe de support vous répondra dans les plus brefs délais.
-                  Un email de confirmation a été envoyé à {formData.email}.
+                  Votre demande a été enregistrée. Pour échanger avec le support, connectez-vous à votre compte.
                 </p>
+                <Link to="/connexion" className="mb-5 inline-block font-semibold text-purple-600 underline">Se connecter</Link>
                 <div className="flex gap-4 justify-center">
                   <Button
                     onClick={() => setSuccess(false)}
@@ -179,7 +177,8 @@ const SupportPage = () => {
                 </CardHeader>
                 <CardContent className="p-6">
                   <form onSubmit={handleSubmit} className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <p className="text-sm text-muted-foreground">Pour recevoir une réponse dans la conversation, <Link to="/connexion" className="font-semibold text-purple-600 underline">connectez-vous</Link>.</p>
+                    <div className="grid grid-cols-1 gap-4">
                       <div>
                         <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">Nom complet</label>
                         <input
@@ -191,17 +190,7 @@ const SupportPage = () => {
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
                         />
                       </div>
-                      <div>
-                        <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                        <input
-                          id="email"
-                          type="email"
-                          value={formData.email}
-                          onChange={(e) => setFormData({...formData, email: e.target.value})}
-                          required
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
-                        />
-                      </div>
+
                     </div>
 
                     <div>

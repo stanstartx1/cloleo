@@ -2524,9 +2524,9 @@ const SupportSection = ({ supportRequests, conversations, onOpenConversation, on
                     )}
                   </td>
                   <td className="p-4">
-                    <Button variant="outline" size="sm" onClick={() => window.open(`mailto:${request.email}?subject=Re: ${request.subject}`, '_blank')}>
+                    {request.email ? <Button variant="outline" size="sm" onClick={() => window.open(`mailto:${request.email}?subject=Re: ${request.subject}`, '_blank')}>
                       <MessageCircle className="w-4 h-4 mr-2" /> Répondre
-                    </Button>
+                    </Button> : <span className="text-xs text-slate-400">Sans adresse de réponse</span>}
                   </td>
                 </tr>
               ))}
