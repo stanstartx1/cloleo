@@ -3,6 +3,7 @@ import axios from 'axios';
 import { ArrowLeft, Send, RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import SupportAvatar from './SupportAvatar';
+import ChatMessageContent from './ChatMessageContent';
 import ThemeToggle from './ThemeToggle';
 import './SupportWorkspace.css';
 import { API_URL } from '../config/api';
@@ -225,8 +226,8 @@ export default function SupportWorkspace({ user, token, categories }) {
               const own = message.sender_id === user?.id;
               return <div key={message.id} className={`flex items-end gap-2 ${own ? 'justify-end' : 'justify-start'}`}>
                 {!own && <AdminAvatar conversation={conversation} message={message} />}
-                <div className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-sm ${own ? 'rounded-br-sm bg-purple-600 text-white' : 'rounded-bl-sm bg-muted text-foreground'}`}>
-                  <p>{message.content || message.text}</p>
+                <div className={`chat-message-bubble max-w-[85%] ${own ? 'chat-message-bubble-own' : 'chat-message-bubble-other'}`}>
+                  <ChatMessageContent content={message.content || message.text} support />
                   {message.created_at && <time className="mt-1 block text-right text-[10px] opacity-70">{new Date(message.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</time>}
                 </div>
               </div>;

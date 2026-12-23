@@ -1,6 +1,7 @@
 import { scrollChatToBottom } from '../utils/chatScroll';
 import { publishConversationPhotos } from '../utils/profilePhotos';
 import ChatParticipantAvatar from '../components/ChatParticipantAvatar';
+import ChatMessageContent from '../components/ChatMessageContent';
 import { isOwnMessage } from '../utils/messageOwnership';
 import ChatImagePreview from '../components/ChatImagePreview';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -776,7 +777,7 @@ const CustomerChatPage = () => {
                           return (
                           <div
                             key={message.id}
-                            className={`flex items-end gap-1 ${isOwn ? 'justify-end [&>span:first-child]:order-last' : 'justify-start'} mb-3`}
+                            className={`flex items-end gap-1 ${isOwn ? 'justify-end [&>span:first-child]:order-last' : 'justify-start'} mb-1.5`}
                           >
                             <ChatParticipantAvatar conversation={selectedConversation} user={user} senderId={message.sender_id}
                               name={message.sender_name} fallbackPhoto={message.sender_photo} className="h-8 w-8 text-xs" />
@@ -791,10 +792,10 @@ const CustomerChatPage = () => {
                               />
                             )}
                             <div
-                              className={`${message.media_type === 'image' && !message.content && !message.text ? 'max-w-[75%]' : 'max-w-[75%] px-4 py-2.5 rounded-2xl'} ${
+                              className={`${message.media_type === 'image' && !message.content && !message.text ? 'max-w-[75%]' : 'max-w-[75%] chat-message-bubble'} ${
                                 message.media_type === 'image' && !message.content && !message.text ? '' : isOwn
-                                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-br-md'
-                                  : 'bg-white text-gray-800 rounded-bl-md shadow-sm border border-gray-100'
+                                  ? 'chat-message-bubble-own'
+                                  : 'chat-message-bubble-other'
                               } ${message.status === 'sending' ? 'opacity-70' : ''}`}
                             >
                               {message.type === 'offer' ? (
@@ -843,10 +844,10 @@ const CustomerChatPage = () => {
                                     </div>
                                   )}
                                   {message.content && (
-                                    <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                                    <ChatMessageContent content={message.content} support={selectedConversation?.kind === 'support'} />
                                   )}
                                   {message.text && !message.content && (
-                                    <p className="text-sm whitespace-pre-wrap">{message.text}</p>
+                                    <ChatMessageContent content={message.text} support={selectedConversation?.kind === 'support'} />
                                   )}
                                 </div>
                               )}

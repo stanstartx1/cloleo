@@ -1,5 +1,6 @@
 import { scrollChatToBottom } from '../utils/chatScroll';
 import { isOwnMessage } from '../utils/messageOwnership';
+import ChatMessageContent from './ChatMessageContent';
 import ChatImagePreview from './ChatImagePreview';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
@@ -758,13 +759,13 @@ const TripartiteChat = ({ orderId, recipientType, recipientId, recipientName, is
                         <ChatAvatar userId={message.sender_id} name={getUserName(message)} photo={getUserAvatar(message)}
                           className="h-8 w-8 text-xs" />
                         <div className={`space-y-1 ${isOwn ? 'items-end' : 'items-start'}`}>
-                          <div className={`${(message.message_type || message.media_type) === 'image' ? '' : 'px-3 py-2 rounded-2xl'} ${
+                          <div className={`${(message.message_type || message.media_type) === 'image' ? '' : 'chat-message-bubble'} ${
                             (message.message_type || message.media_type) === 'image' ? '' : isOwn
-                              ? 'bg-gradient-to-r from-blue-500 to-purple-500 text-white' 
-                              : 'bg-slate-100 text-slate-900'
+                              ? 'chat-message-bubble-own'
+                              : 'chat-message-bubble-other'
                           }`}>
                             {message.message_type === 'text' && (
-                              <p className="text-sm">{message.content}</p>
+                              <ChatMessageContent content={message.content} />
                             )}
                             {message.message_type === 'location' && (
                               <div className="flex items-center gap-2">

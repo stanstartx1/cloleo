@@ -1,6 +1,7 @@
 import { scrollChatToBottom } from '../utils/chatScroll';
 import { publishConversationPhotos } from '../utils/profilePhotos';
 import ChatParticipantAvatar from './ChatParticipantAvatar';
+import ChatMessageContent from './ChatMessageContent';
 import { isOwnMessage } from '../utils/messageOwnership';
 import MediaImg from '../components/MediaImg';
 import ChatImagePreview from './ChatImagePreview';
@@ -883,7 +884,7 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
                           return (
                             <div
                               key={message.id}
-                              className={`flex mb-3 items-end gap-1 ${isOwn ? 'justify-end' : 'justify-start'}`}
+                              className={`flex mb-1.5 items-end gap-1 ${isOwn ? 'justify-end' : 'justify-start'}`}
                             >
                             {/* Message Actions Menu */}
                             <div className="relative message-menu-container">
@@ -947,12 +948,12 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
                             </div>
                             <ChatParticipantAvatar conversation={selectedConversation} user={user} senderId={message.sender_id}
                               name={message.sender_name} fallbackPhoto={message.sender_photo} className={`h-8 w-8 text-xs ${isOwn ? 'order-last' : ''}`} />
-                            <div className="max-w-[80%]">
+                            <div className="min-w-0 max-w-[78%]">
                               <div
-                                className={`${message.media_type === 'image' && !message.content && !message.text ? '' : 'px-4 py-2 rounded-2xl'} ${
+                                className={`${message.media_type === 'image' && !message.content && !message.text ? '' : 'chat-message-bubble'} ${
                                   message.media_type === 'image' && !message.content && !message.text ? '' : isOwn
-                                    ? 'bg-primary text-primary-foreground rounded-br-md'
-                                    : 'bg-card text-card-foreground border border-border shadow-sm rounded-bl-md'
+                                    ? 'chat-message-bubble-own'
+                                    : 'chat-message-bubble-other'
                                 }`}
                               >
                                 {message.type === 'offer' ? (
@@ -1003,7 +1004,7 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
                                       </div>
                                     )}
                                     {message.content && (
-                                      <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                                      <ChatMessageContent content={message.content} support={selectedConversation?.kind === 'support'} />
                                     )}
                                   </div>
                                 )}

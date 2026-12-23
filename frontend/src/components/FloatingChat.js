@@ -2,6 +2,7 @@ import { scrollChatToBottom } from '../utils/chatScroll';
 import ChatParticipantAvatar from './ChatParticipantAvatar';
 import { publishProfilePhoto, publishConversationPhotos } from '../utils/profilePhotos';
 import { isOwnMessage } from '../utils/messageOwnership';
+import ChatMessageContent from './ChatMessageContent';
 import ChatImagePreview from './ChatImagePreview';
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
@@ -1026,8 +1027,8 @@ const FloatingChat = () => {
                       <ChatParticipantAvatar conversation={activeConversation} user={user} senderId={m.sender_id}
                         name={m.sender_name} className="h-7 w-7 text-xs" />
                       <div
-                        className={`${(m.media_type || m.message_type) === 'image' && !m.content && !m.text ? 'text-xs' : 'px-3 py-2 rounded-xl text-xs'} ${
-                          (m.media_type || m.message_type) === 'image' && !m.content && !m.text ? '' : isOwn ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"
+                        className={`${(m.media_type || m.message_type) === 'image' && !m.content && !m.text ? 'text-xs' : 'chat-message-bubble'} ${
+                          (m.media_type || m.message_type) === 'image' && !m.content && !m.text ? '' : isOwn ? "chat-message-bubble-own" : "chat-message-bubble-other"
                         }`}
                       >
                         {(m.media_type || m.message_type) === 'image' && (
@@ -1060,7 +1061,7 @@ const FloatingChat = () => {
                             <CustomAudioPlayer audioUrl={m.file_url || m.attachment} duration={m.duration} />
                           </div>
                         )}
-                        {m.content || m.text}
+                        <ChatMessageContent content={m.content || m.text} support={activeConversation?.kind === 'support'} />
                       </div>
                       {isOwn && activeConversationId && (
                         <ChatMessageDeleteButton
