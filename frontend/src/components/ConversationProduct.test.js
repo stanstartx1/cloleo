@@ -25,3 +25,9 @@ test('uses the reseller product page and hides actions for the seller', () => {
   expect(render(conversation, 'seller')).not.toContain('Acheter');
   expect(render({ ...conversation, kind: 'forum_direct' })).toBe('');
 });
+
+test('renders a product image in a conversation', () => {
+  const html = render({ customer_id: 'buyer', seller_id: 'seller', product_id: 'p1', product_name: 'Téléphone', product_image: '/uploads/phone.jpg' });
+  expect(html).toContain('Téléphone');
+  expect(html).toContain('phone.jpg');
+});

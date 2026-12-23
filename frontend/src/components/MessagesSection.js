@@ -850,7 +850,7 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
           {selectedConversation ? (
             <>
               {/* Chat Header */}
-              <div className="flex items-center gap-3 border-b bg-white p-3">
+              <div className="flex items-center gap-3 border-b border-border bg-card text-card-foreground p-3">
                 <button type="button" onClick={() => { stopTyping(); setSelectedConversation(null); }} className="rounded-lg p-2 hover:bg-slate-100 md:hidden" aria-label="Retour aux conversations"><ChevronLeft className="h-5 w-5" /></button>
                 <ChatParticipantAvatar conversation={selectedConversation} user={user} name={participantName(selectedConversation, user?.id)} />
                 <div className="min-w-0"><p className="truncate font-semibold">{participantName(selectedConversation, user?.id)}</p><p className="text-xs text-slate-500">Conversation</p></div>
@@ -859,7 +859,7 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
               <ConversationActivity typingUsers={typingUsers} recordingUsers={recordingUsers} />
 
               {/* Messages */}
-              <div data-chat-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 bg-gray-50 space-y-4">
+              <div data-chat-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 bg-background text-foreground space-y-4">
                 {loadingMessages ? (
                   <div className="flex items-center justify-center h-full">
                     <Loader2 className="w-6 h-6 animate-spin text-purple-600" />
@@ -951,8 +951,8 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
                               <div
                                 className={`${message.media_type === 'image' && !message.content && !message.text ? '' : 'px-4 py-2 rounded-2xl'} ${
                                   message.media_type === 'image' && !message.content && !message.text ? '' : isOwn
-                                    ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-br-md'
-                                    : 'bg-white text-gray-800 shadow-sm rounded-bl-md'
+                                    ? 'bg-primary text-primary-foreground rounded-br-md'
+                                    : 'bg-card text-card-foreground border border-border shadow-sm rounded-bl-md'
                                 }`}
                               >
                                 {message.type === 'offer' ? (
@@ -1029,7 +1029,7 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
               </div>
 
               {/* Input */}
-              <form onSubmit={handleSend} className="p-4 border-t bg-white space-y-2">
+              <form onSubmit={handleSend} className="p-4 border-t border-border bg-card text-card-foreground space-y-2">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                   <Input
                     type="number"
@@ -1212,7 +1212,7 @@ const MessagesSection = ({ token, userType = 'vendor' }) => {
                   <Button 
                     type="submit" 
                     disabled={!newMessage.trim() || sending || uploadingFile}
-                    className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700"
+                    className="bg-primary text-primary-foreground hover:bg-primary/90"
                     data-testid="message-send-btn"
                   >
                     {sending || uploadingFile ? (

@@ -79,7 +79,7 @@ const CustomAudioPlayer = ({ audioUrl, duration }) => {
       />
       <button
         onClick={handlePlayPause}
-        className="w-8 h-8 rounded-full bg-fuchsia-600 text-white flex items-center justify-center hover:bg-fuchsia-700 transition-colors flex-shrink-0"
+        className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center hover:bg-primary/90 transition-colors flex-shrink-0"
       >
         {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
       </button>
@@ -973,8 +973,8 @@ const FloatingChat = () => {
   }
 
   return (
-    <div className="floating-chat-panel fixed inset-x-0 top-0 bottom-[4.5rem] z-[90] flex flex-col overflow-hidden bg-white shadow-2xl lg:inset-auto lg:bottom-4 lg:right-4 lg:h-[75vh] lg:max-h-[620px] lg:w-[420px] lg:rounded-2xl lg:border lg:border-slate-200">
-      {activeConversationId && <div className="h-12 shrink-0 bg-[#111c2d] text-white flex items-center justify-between px-4">
+    <div className="floating-chat-panel fixed inset-x-0 top-0 bottom-[4.5rem] z-[90] flex flex-col overflow-hidden bg-card text-card-foreground shadow-2xl lg:inset-auto lg:bottom-4 lg:right-4 lg:h-[75vh] lg:max-h-[620px] lg:w-[420px] lg:rounded-2xl lg:border lg:border-slate-200">
+      {activeConversationId && <div className="h-12 shrink-0 bg-muted text-foreground flex items-center justify-between px-4">
         <div className="flex items-center gap-2 font-semibold">
           <MessageCircle className="w-4 h-4" />
           Messagerie
@@ -986,28 +986,28 @@ const FloatingChat = () => {
 
       <div className="flex min-h-0 flex-1 flex-col">
         {supportOpening ? (
-          <div className="flex h-full flex-col bg-[#111c2d] text-slate-100">
-            <div className="flex items-center justify-between border-b border-slate-700 p-4">
+          <div className="flex h-full flex-col bg-card text-card-foreground">
+            <div className="flex items-center justify-between border-b border-border p-4">
               <span className="font-semibold">Support Cloléo</span>
               <button type="button" onClick={closeChat} aria-label="Fermer le support"><X className="h-5 w-5" /></button>
             </div>
-            <div role="status" className="flex flex-1 items-center justify-center gap-2 text-sm text-slate-300">
+            <div role="status" className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
               <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-500 border-t-orange-400" /> Ouverture du support…
             </div>
           </div>
         ) : !activeConversationId ? (
           <ConversationList conversations={conversations} userId={user?.id} onSelect={c => openConversation(c.id)} onDelete={handleDeleteConversation}
-            headerAction={<button type="button" onClick={closeChat} className="rounded-lg p-2 text-slate-300 hover:bg-white/10" aria-label="Fermer la messagerie"><X className="h-5 w-5" /></button>} />
+            headerAction={<button type="button" onClick={closeChat} className="rounded-lg p-2 text-muted-foreground hover:bg-muted" aria-label="Fermer la messagerie"><X className="h-5 w-5" /></button>} />
         ) : (
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="flex min-h-12 items-center gap-3 border-b border-slate-200 px-3">
-            <button type="button" onClick={() => { stopTyping(); setActiveConversationId(null); }} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100" aria-label="Retour aux conversations">←</button>
+          <div className="flex min-h-12 items-center gap-3 border-b border-border px-3">
+            <button type="button" onClick={() => { stopTyping(); setActiveConversationId(null); }} className="rounded-lg p-2 text-muted-foreground hover:bg-muted" aria-label="Retour aux conversations">←</button>
             <ChatParticipantAvatar conversation={activeConversation} user={user} name={participantName(activeConversation, user?.id)} />
-            <span className="min-w-0 truncate font-semibold text-slate-900">{participantName(activeConversation, user?.id)}</span>
+            <span className="min-w-0 truncate font-semibold text-foreground">{participantName(activeConversation, user?.id)}</span>
           </div>
           <ConversationProduct conversation={activeConversation} userId={user?.id} onNavigate={closeChat} />
               <ConversationActivity typingUsers={typingUsers} recordingUsers={recordingUsers} />
-          <div data-chat-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-3 space-y-2 bg-white">
+          <div data-chat-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-3 space-y-2 bg-background text-foreground">
             {loadingMessages ? (
               <p className="text-xs text-slate-500">Chargement...</p>
             ) : messages.length === 0 ? (
@@ -1027,7 +1027,7 @@ const FloatingChat = () => {
                         name={m.sender_name} className="h-7 w-7 text-xs" />
                       <div
                         className={`${(m.media_type || m.message_type) === 'image' && !m.content && !m.text ? 'text-xs' : 'px-3 py-2 rounded-xl text-xs'} ${
-                          (m.media_type || m.message_type) === 'image' && !m.content && !m.text ? '' : isOwn ? "bg-fuchsia-600 text-white" : "bg-slate-100 text-slate-800"
+                          (m.media_type || m.message_type) === 'image' && !m.content && !m.text ? '' : isOwn ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"
                         }`}
                       >
                         {(m.media_type || m.message_type) === 'image' && (
@@ -1084,7 +1084,7 @@ const FloatingChat = () => {
             <div ref={listEndRef} />
           </div>
 
-          <form onSubmit={handleSend} className="p-2 border-t border-slate-200">
+          <form onSubmit={handleSend} className="p-2 border-t border-border bg-card">
             <div className="flex items-center gap-2">
               <div className="relative">
                 <Button
@@ -1188,7 +1188,7 @@ const FloatingChat = () => {
                         placeholder="Écrire un message..."
                         className="h-9 text-sm flex-1"
                       />
-              <Button type="submit" size="icon" className="h-9 w-9 bg-fuchsia-600 hover:bg-fuchsia-700" disabled={uploadingFile}>
+              <Button type="submit" size="icon" className="h-9 w-9 bg-primary text-primary-foreground hover:bg-primary/90" disabled={uploadingFile}>
                 {uploadingFile ? (
                   <div className="w-4 h-4 border-2 border-fuchsia-200 border-t-fuchsia-600 rounded-full animate-spin" />
                 ) : (

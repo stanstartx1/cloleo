@@ -1,6 +1,7 @@
 ﻿import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { toast } from 'sonner';
 import { 
   Truck, Package, DollarSign, MapPin, Clock, CheckCircle, 
   XCircle, AlertCircle, Phone, LogOut, Navigation, 
@@ -1145,9 +1146,7 @@ const DriverDashboard = () => {
                   )}
                 </div>
               )}
-            </div>
-          )}
-          
+
           {activeOrders.length === 0 && (
             <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-12 text-center">
               <Package className="w-16 h-16 text-slate-300 mx-auto mb-4" />
@@ -1471,6 +1470,7 @@ const DriverDashboard = () => {
             </div>
           )}
 
+          </div>
         </main>
       </div>
 
