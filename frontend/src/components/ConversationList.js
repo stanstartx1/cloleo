@@ -31,7 +31,7 @@ export function ConversationList({ conversations = [], userId, activeId, onSelec
     const term = query.trim().toLocaleLowerCase('fr');
     return conversations.filter(c => (audience === 'all' || (audience === 'sellers' ? c.customer_id === userId : c.seller_id === userId || c.is_support_agent)) &&
       (!unreadOnly || Number(c.unread_count) > 0) &&
-      (!term || [participantName(c, userId), c.product_name, c.order_id, c.last_message]
+      (!term || [participantName(c, userId)]
         .some(value => String(value || '').toLocaleLowerCase('fr').includes(term))));
   }, [conversations, query, unreadOnly, audience, userId]);
   return (
@@ -51,7 +51,7 @@ export function ConversationList({ conversations = [], userId, activeId, onSelec
         )}
         <label className="flex items-center gap-2 rounded-xl border border-border bg-muted px-3 py-2.5 text-muted-foreground">
           <Search className="h-4 w-4 shrink-0" />
-          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Rechercher un produit ou un contact…" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Rechercher un contact…" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
         </label>
         <div className="flex gap-2" aria-label="Filtrer les conversations">
           {[[false, 'Tout'], [true, `Non lus (${unread})`]].map(([value, label]) => (
