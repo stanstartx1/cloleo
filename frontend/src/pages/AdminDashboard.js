@@ -521,7 +521,11 @@ const AdminDashboard = () => {
   };
 
   const handleOpenConversation = (conversation) => {
-    openConversation(conversation.id, conversation);
+    const supportAgent = conversation.kind === 'support' && conversation.customer_id !== user?.id;
+    openConversation(conversation.id, supportAgent ? {
+      ...conversation, is_support_agent: true, other_party_name: conversation.customer_name,
+      unread_count: conversation.unread_seller || 0
+    } : conversation);
   };
 
   const fetchAdminConversations = async () => {
@@ -684,7 +688,7 @@ const AdminDashboard = () => {
         return <AdminMessagesSection userId={user?.id} conversations={adminConversations} onRefresh={fetchAdminConversations} onOpenConversation={handleOpenConversation} />;
       case 'support':
         return <SupportSection supportRequests={supportRequests}
-          conversations={adminConversations.filter(c => c.kind === 'support' && c.seller_id === user?.id)}
+          conversations={adminConversations.filter(c => c.kind === 'support' && c.customer_id !== user?.id)}
           onOpenConversation={handleOpenConversation}
           onRefresh={() => { fetchSupportRequests(); fetchAdminConversations(); }} />;
       case 'categories':
@@ -2447,13 +2451,29 @@ const CategoriesSection = ({
   );
 };
 
-const AdminMessagesSection = ({ conversations, userId, onRefresh, onOpenConversation }) => (
-  <div className="h-[min(70vh,640px)] overflow-hidden rounded-2xl">
-    <ConversationList conversations={conversations.filter(c => c.kind !== 'support' || c.seller_id === userId).map(c => ({ ...c, other_party_name: c.seller_id === userId ? c.customer_name : c.seller_name, unread_count: (c.seller_id === userId ? c.unread_seller : c.unread_customer) || 0 }))}
-      userId={userId} onSelect={c => onOpenConversation(c)}
-      headerAction={<Button variant="outline" size="sm" onClick={onRefresh}><RefreshCw className="mr-2 h-4 w-4" /> Actualiser</Button>} />
-  </div>
-);
+const AdminMessagesSection = ({ conversations, userId, onRefresh, onOpenConversation }) => {
+  const [supportOnly, setSupportOnly] = useState(false);
+  const support = conversations.filter(c => c.kind === 'support' && c.customer_id !== userId);
+  const visible = (supportOnly ? support : conversations).map(c => {
+    const supportAgent = c.kind === 'support' && c.customer_id !== userId;
+    const isSeller = c.seller_id === userId || supportAgent;
+    return { ...c, is_support_agent: supportAgent,
+      other_party_name: isSeller ? c.customer_name : c.seller_name,
+      unread_count: (isSeller ? c.unread_seller : c.unread_customer) || 0 };
+  });
+  return <div className="flex h-[min(76vh,700px)] min-h-[320px] flex-col overflow-hidden rounded-2xl">
+    <div className="flex shrink-0 gap-2 bg-[#111c2d] px-4 pt-3">
+      <button type="button" aria-pressed={!supportOnly} onClick={() => setSupportOnly(false)}
+        className={`rounded-full px-3 py-1.5 text-xs font-semibold ${!supportOnly ? 'bg-orange-500 text-white' : 'text-slate-300'}`}>Tous les messages</button>
+      <button type="button" aria-pressed={supportOnly} onClick={() => setSupportOnly(true)}
+        className={`rounded-full px-3 py-1.5 text-xs font-semibold ${supportOnly ? 'bg-orange-500 text-white' : 'text-slate-300'}`}>Support ({support.length})</button>
+    </div>
+    <div className="min-h-0 flex-1">
+      <ConversationList conversations={visible} userId={userId} onSelect={onOpenConversation}
+        headerAction={<Button variant="outline" size="sm" onClick={onRefresh}><RefreshCw className="mr-2 h-4 w-4" /> Actualiser</Button>} />
+    </div>
+  </div>;
+};
 
 const SupportSection = ({ supportRequests, conversations, onOpenConversation, onRefresh }) => {
   return (

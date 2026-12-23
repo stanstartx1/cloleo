@@ -11,8 +11,10 @@ import { useConversationActivity } from '../hooks/useConversationActivity';
 
 function AdminAvatar({ conversation, message, size = 'h-9 w-9' }) {
   const name = message?.sender_name || conversation?.seller_name || 'Support Cloléo';
-  if (conversation?.seller_avatar) {
-    return <ChatAvatar userId={conversation.seller_id} photo={conversation.seller_avatar} name={name} className={size} />;
+  const photo = message ? message.sender_photo : conversation?.seller_avatar;
+  const adminId = message?.sender_id || conversation?.seller_id;
+  if (photo) {
+    return <ChatAvatar userId={adminId} photo={photo} name={name} className={size} />;
   }
   return <span className={`inline-flex shrink-0 items-center justify-center rounded-full bg-purple-600 text-white ${size}`} aria-label="Administrateur">
     <ShieldCheck className="h-5 w-5" />

@@ -140,7 +140,7 @@ export const AuthProvider = ({ children }) => {
       updateUser,
       isAuthenticated: !!user,
       isVendor: user?.role === 'vendor' || user?.role === 'admin',
-      isAdmin: user?.role === 'admin',
+      isAdmin: ['admin', 'super_admin'].includes(user?.role),
       isDriver: user?.role === 'driver',
       isDropshipper: user?.role === 'dropshipper',
       isEnterprise: user?.role === 'enterprise',

@@ -44,6 +44,12 @@ def convert_objectid_to_str(data):
         return data
 
 
+def _is_support_agent(conversation, user):
+    return (conversation.get("kind") == "support"
+            and conversation.get("customer_id") != user.get("id")
+            and user.get("role") in {"admin", "super_admin"})
+
+
 async def _add_conversation_profiles(conversations):
     ids = {c.get(key) for c in conversations for key in ("customer_id", "seller_id") if c.get(key)}
     users = await db.users.find({"id": {"$in": list(ids)}}, {"_id": 0, "id": 1, "profile_photo": 1}).to_list(None) if ids else []
@@ -373,23 +379,26 @@ async def start_direct_conversation(recipient_id: str, user: dict = Depends(get_
 @router.get("")
 async def get_my_conversations(user: dict = Depends(get_current_user)):
     """Get all conversations for current user"""
-    query = {"$or": [
-        {"customer_id": user["id"]},
-        {"seller_id": user["id"]}
-    ]}
+    participants = [{"customer_id": user["id"]}, {"seller_id": user["id"]}]
+    if user.get("role") in {"admin", "super_admin"}:
+        participants.append({"kind": "support"})
+    query = {"$or": participants}
     
     conversations = await db.conversations.find(query, {"_id": 0}).sort("updated_at", -1).to_list(100)
     
     for conv in conversations:
-        conv["is_seller"] = conv["seller_id"] == user["id"]
-        conv["other_party_name"] = conv["seller_name"] if conv["customer_id"] == user["id"] else conv["customer_name"]
-        conv["unread_count"] = conv["unread_seller"] if conv["seller_id"] == user["id"] else conv["unread_customer"]
+        support_agent = _is_support_agent(conv, user)
+        is_seller = conv.get("seller_id") == user["id"] or support_agent
+        conv["is_seller"] = is_seller
+        conv["is_support_agent"] = support_agent
+        conv["other_party_name"] = conv.get("customer_name") if is_seller else conv.get("seller_name")
+        conv["unread_count"] = conv.get("unread_seller", 0) if is_seller else conv.get("unread_customer", 0)
         conv["other_participant"] = {
             "name": conv["other_party_name"],
-            "id": conv["seller_id"] if conv["customer_id"] == user["id"] else conv["customer_id"],
-            "role": conv.get("seller_type", "vendor") if conv["customer_id"] == user["id"] else "customer"
+            "id": conv.get("customer_id") if is_seller else conv.get("seller_id"),
+            "role": "customer" if is_seller else conv.get("seller_type", "vendor")
         }
-    
+
     return {"conversations": await _add_conversation_product_details(conversations)}
 
 
@@ -400,7 +409,7 @@ async def get_conversation(conversation_id: str, user: dict = Depends(get_curren
     if not conversation:
         raise HTTPException(status_code=404, detail="Conversation non trouvée")
     
-    if conversation["customer_id"] != user["id"] and conversation["seller_id"] != user["id"]:
+    if conversation["customer_id"] != user["id"] and conversation["seller_id"] != user["id"] and not _is_support_agent(conversation, user):
         raise HTTPException(status_code=403, detail="Accès non autorisé")
     
     messages = await db.messages.find(
@@ -409,11 +418,11 @@ async def get_conversation(conversation_id: str, user: dict = Depends(get_curren
     ).sort("created_at", 1).to_list(500)
     
     # Mark messages as read
-    is_seller = conversation["seller_id"] == user["id"]
+    is_seller = conversation["seller_id"] == user["id"] or _is_support_agent(conversation, user)
     if is_seller:
         await db.conversations.update_one({"id": conversation_id}, {"$set": {"unread_seller": 0}})
         await db.messages.update_many(
-            {"conversation_id": conversation_id, "sender_id": {"$ne": user["id"]}, "is_read": False},
+            {"conversation_id": conversation_id, "sender_id": conversation["customer_id"] if conversation.get("kind") == "support" else {"$ne": user["id"]}, "is_read": False},
             {"$set": {"is_read": True}}
         )
     else:
@@ -426,8 +435,13 @@ async def get_conversation(conversation_id: str, user: dict = Depends(get_curren
     await _add_conversation_product_details([conversation])
     photos = {conversation.get("customer_id"): conversation.get("customer_avatar"),
               conversation.get("seller_id"): conversation.get("seller_avatar")}
+    if conversation.get("kind") == "support":
+        sender_ids = {message.get("sender_id") for message in messages} - set(photos) - {None}
+        if sender_ids:
+            senders = await db.users.find({"id": {"$in": list(sender_ids)}}, {"_id": 0, "id": 1, "profile_photo": 1}).to_list(None)
+            photos.update({sender["id"]: sender.get("profile_photo") for sender in senders})
     for message in messages:
-        if message.get("sender_id") in photos:
+        if message.get("sender_id") in photos and photos[message["sender_id"]]:
             message["sender_photo"] = photos[message["sender_id"]]
     return {"conversation": conversation, "messages": messages}
 
@@ -439,10 +453,10 @@ async def send_message(conversation_id: str, data: MessageCreate, user: dict = D
     if not conversation:
         raise HTTPException(status_code=404, detail="Conversation non trouvée")
     
-    if conversation["customer_id"] != user["id"] and conversation["seller_id"] != user["id"]:
+    if conversation["customer_id"] != user["id"] and conversation["seller_id"] != user["id"] and not _is_support_agent(conversation, user):
         raise HTTPException(status_code=403, detail="Accès non autorisé")
     
-    is_seller = conversation["seller_id"] == user["id"]
+    is_seller = conversation["seller_id"] == user["id"] or _is_support_agent(conversation, user)
     
     message = {
         "id": str(uuid.uuid4()),
@@ -450,6 +464,7 @@ async def send_message(conversation_id: str, data: MessageCreate, user: dict = D
         "sender_id": user["id"],
         "sender_name": user.get("shop_name") or user.get("name"),
         "sender_type": "seller" if is_seller else "customer",
+        **({"sender_photo": user.get("profile_photo")} if conversation.get("kind") == "support" else {}),
         "content": data.content,
         "text": data.content,
         "type": "text",
@@ -488,11 +503,17 @@ async def send_message(conversation_id: str, data: MessageCreate, user: dict = D
         # even if they're not connected to this specific conversation room
         # send_to_user will broadcast to all their rooms including user-specific room
         other_participant_id = conversation["customer_id"] if is_seller else conversation["seller_id"]
-        await manager.send_to_user(other_participant_id, {
+        event = {
             "type": "new_message",
             "message": {k: v for k, v in message.items() if k != "_id"},
             "conversation_id": conversation_id
-        })
+        }
+        await manager.send_to_user(other_participant_id, event)
+        if conversation.get("kind") == "support":
+            admins = await db.users.find({"role": {"$in": ["admin", "super_admin"]}}, {"_id": 0, "id": 1}).to_list(None)
+            recipients = {admin["id"] for admin in admins} | {"local-admin", conversation["seller_id"]}
+            for recipient in recipients - {user["id"], other_participant_id, conversation["customer_id"]}:
+                await manager.send_to_user(recipient, event)
     
     # Send notification to the other participant
     other_participant_id = conversation["customer_id"] if is_seller else conversation["seller_id"]

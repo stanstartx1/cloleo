@@ -28,7 +28,7 @@ export function ConversationList({ conversations = [], userId, activeId, onSelec
   const unread = conversations.reduce((sum, c) => sum + (Number(c.unread_count) || 0), 0);
   const filtered = useMemo(() => {
     const term = query.trim().toLocaleLowerCase('fr');
-    return conversations.filter(c => (audience === 'all' || (audience === 'sellers' ? c.customer_id === userId : c.seller_id === userId)) &&
+    return conversations.filter(c => (audience === 'all' || (audience === 'sellers' ? c.customer_id === userId : c.seller_id === userId || c.is_support_agent)) &&
       (!unreadOnly || Number(c.unread_count) > 0) &&
       (!term || [participantName(c, userId), c.product_name, c.order_id, c.last_message]
         .some(value => String(value || '').toLocaleLowerCase('fr').includes(term))));
@@ -63,14 +63,16 @@ export function ConversationList({ conversations = [], userId, activeId, onSelec
         {!loading && filtered.length === 0 && <div className="py-10 text-center text-sm text-slate-400"><MessageCircle className="mx-auto mb-2 h-8 w-8" />Aucune conversation</div>}
         {filtered.map(c => {
           const name = participantName(c, userId);
-          const avatar = c.seller_id === userId ? c.customer_avatar : c.seller_avatar;
+          const viewingCustomer = c.seller_id === userId || c.is_support_agent;
+          const avatar = viewingCustomer ? c.customer_avatar : c.seller_avatar;
           return <div key={c.id} className={`relative rounded-xl border ${activeId === c.id ? 'border-orange-400' : 'border-slate-700'} bg-[#1d2b3e]`}>
             <span className="absolute left-3 top-3 z-10">
-              <ChatAvatar userId={c.seller_id === userId ? c.customer_id : c.seller_id} photo={avatar} name={name} className="h-11 w-11" />
+              <ChatAvatar userId={viewingCustomer ? c.customer_id : c.seller_id} photo={avatar} name={name} className="h-11 w-11" />
             </span>
             <button type="button" onClick={() => onSelect(c)} className={`flex w-full items-start gap-3 p-3 pl-[4.25rem] text-left hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400 rounded-xl ${onDelete ? "pr-8" : ""}`}>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center justify-between gap-2"><span className="truncate font-semibold">{name}</span><span className="shrink-0 text-xs text-slate-400">{dateLabel(c.last_message_at || c.updated_at || c.created_at)}</span></span>
+                {c.kind === 'support' && <span className="mt-1 inline-block rounded-full bg-purple-500/20 px-2 py-0.5 text-[10px] font-semibold text-purple-300">Support</span>}
                 {c.product_name && <span className="mt-1 flex items-center gap-1.5 text-xs text-slate-300"><Package className="h-3.5 w-3.5 shrink-0 text-orange-300" /><span className="truncate">{c.product_name}</span>{priceLabel(c) && <span className="shrink-0 font-semibold">· {priceLabel(c)}</span>}</span>}
                 <span className="mt-1 flex items-center gap-2"><span className="min-w-0 flex-1 truncate text-sm text-slate-400">{c.last_message || 'Démarrer la discussion'}</span>{Number(c.unread_count) > 0 && <span className="rounded-full bg-orange-500 px-2 py-0.5 text-xs font-bold text-white">{c.unread_count}</span>}</span>
               </span>
