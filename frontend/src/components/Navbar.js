@@ -1,10 +1,11 @@
 import ThemeToggle from './ThemeToggle';
+import SupportAvatar from './SupportAvatar';
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { 
   ShoppingCart, Heart, Search, Menu, X, ChevronDown, User, Store, 
   Crown, LogOut, Truck, MessageCircle, Bell, Settings, Eye, 
-  Filter, Star, DollarSign, Building2, MessageSquare, Wallet, EyeOff, ArrowUpRight, Clock, Headphones, Home
+  Filter, Star, DollarSign, Building2, MessageSquare, Wallet, EyeOff, ArrowUpRight, Clock, Home
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
@@ -576,7 +577,7 @@ const Navbar = () => {
 
               {/* Support */}
               <Button variant="ghost" size="icon" onClick={openSupport} aria-label="Contacter le support" className="hidden sm:flex rounded-full w-9 h-9 md:w-10 md:h-10 hover:bg-purple-50">
-                <Headphones className="w-5 h-5 text-slate-700 hover:text-purple-500 transition-colors" />
+                <SupportAvatar className="h-7 w-7" />
               </Button>
 
               {/* Bouton Connexion (non connecté, desktop) */}
@@ -669,7 +670,7 @@ const Navbar = () => {
                         <DropdownMenuItem asChild><Link to="/favoris" className="font-semibold"><Heart className="w-4 h-4 mr-2" /> {t('nav.favorites')}</Link></DropdownMenuItem>
                         <DropdownMenuItem asChild><Link to="/wallet" className="font-semibold"><Wallet className="w-4 h-4 mr-2" /> {t('nav.wallet')}</Link></DropdownMenuItem>
                         <DropdownMenuItem asChild><Link to="/mes-messages" className="font-semibold"><MessageCircle className="w-4 h-4 mr-2" /> Messagerie</Link></DropdownMenuItem>
-                        <DropdownMenuItem onSelect={openSupport} className="font-semibold"><Headphones className="w-4 h-4 mr-2" /> Support</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={openSupport} className="font-semibold"><SupportAvatar className="mr-2 h-5 w-5" /> Support</DropdownMenuItem>
                         <DropdownMenuItem asChild><Link to="/parametres" className="font-semibold"><Settings className="w-4 h-4 mr-2" /> {t('nav.account')}</Link></DropdownMenuItem>
                       </>
                     ) : (
@@ -695,7 +696,7 @@ const Navbar = () => {
                         <Link to="/forum" className="font-semibold"><MessageSquare className="w-4 h-4 mr-2" /> {t('nav.forum')}</Link>
                       </DropdownMenuItem>
                     )}
-                    {!isCustomer && <DropdownMenuItem onSelect={openSupport} className="font-semibold"><Headphones className="w-4 h-4 mr-2" /> Support</DropdownMenuItem>}
+                    {!isCustomer && <DropdownMenuItem onSelect={openSupport} className="font-semibold"><SupportAvatar className="mr-2 h-5 w-5" /> Support</DropdownMenuItem>}
                     {!isCustomer && <DropdownMenuItem asChild><Link to="/parametres" className="font-semibold"><Settings className="w-4 h-4 mr-2" /> {t('nav.account')}</Link></DropdownMenuItem>}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={handleLogout} className="text-red-600 font-bold">
@@ -835,7 +836,7 @@ const Navbar = () => {
                     </Link>
                   )}
                   <button type="button" className="flex items-center gap-2.5 py-2.5 px-2 text-sm font-semibold text-slate-700 hover:text-purple-500 rounded-lg hover:bg-purple-50 transition-colors" onClick={() => { setMobileMenuOpen(false); openSupport(); }}>
-                    <Headphones className="w-4 h-4" /> Support
+                    <SupportAvatar className="h-5 w-5" /> Support
                   </button>
                 </>
               )}

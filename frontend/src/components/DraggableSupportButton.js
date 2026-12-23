@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { Headphones } from 'lucide-react';
+import SupportAvatar from './SupportAvatar';
 import { createPortal } from 'react-dom';
 
 const STORAGE_KEY = 'cloleo_support_position';
@@ -162,7 +162,7 @@ export default function DraggableSupportButton({ onOpen, routeKey }) {
   };
 
   return createPortal(<button ref={button} type="button"
-    className={`fixed z-[110] flex h-14 w-14 touch-none select-none items-center justify-center rounded-full bg-orange-600 text-white shadow-lg hover:bg-orange-700 ${dragging ? 'cursor-grabbing shadow-xl' : 'cursor-grab'} ${position ? '' : 'support-button-default'}`}
+    className={`fixed z-[110] flex h-14 w-14 touch-none select-none items-center justify-center rounded-full bg-card p-0.5 shadow-lg ring-1 ring-border hover:ring-primary ${dragging ? 'cursor-grabbing shadow-xl' : 'cursor-grab'} ${position ? '' : 'support-button-default'}`}
     style={position ? { left: position.x, top: position.y, willChange: dragging ? 'transform' : undefined } : undefined}
     onPointerDown={onPointerDown} onPointerMove={onPointerMove}
     onPointerUp={finishDrag} onPointerCancel={finishDrag} onLostPointerCapture={finishDrag}
@@ -174,6 +174,6 @@ export default function DraggableSupportButton({ onOpen, routeKey }) {
     }}
     aria-label="Contacter le support Cloléo" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
     title="Support Cloléo · Glissez ou utilisez les flèches pour déplacer">
-    <Headphones className="h-7 w-7 pointer-events-none" />
+    <SupportAvatar className="h-full w-full pointer-events-none" />
   </button>, document.body);
 }

@@ -1,10 +1,11 @@
+import SupportAvatar from '../components/SupportAvatar';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import {
   Mail, Phone, MessageSquare, Send, ArrowLeft, CheckCircle,
   AlertCircle, Clock, MapPin, Star, Users, Shield, HelpCircle,
-  Headphones, MessageCircle, FileText, Calendar, Bug, Lightbulb, Package
+  MessageCircle, FileText, Calendar, Bug, Lightbulb, Package
 } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
@@ -140,7 +141,7 @@ const SupportPage = () => {
             </div>
             <div className="flex items-center gap-2">
               <ThemeToggle />
-              <Headphones className="w-5 h-5 text-purple-600" />
+              <SupportAvatar className="h-9 w-9" />
               <Badge className="bg-purple-100 text-purple-700 border-purple-200">
                 24/7
               </Badge>

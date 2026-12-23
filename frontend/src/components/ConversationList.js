@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MessageCircle, Package, Search, Trash2 } from 'lucide-react';
 import ChatAvatar from './ChatAvatar';
+import SupportAvatar from './SupportAvatar';
 import MediaImg from './MediaImg';
 
 const priceLabel = (conversation) => {
@@ -68,7 +69,9 @@ export function ConversationList({ conversations = [], userId, activeId, onSelec
           const avatar = viewingCustomer ? c.customer_avatar : c.seller_avatar;
           return <div key={c.id} className={`relative rounded-xl border ${activeId === c.id ? 'border-primary' : 'border-border'} bg-card`}>
             <span className="absolute left-3 top-3 z-10">
-              <ChatAvatar userId={viewingCustomer ? c.customer_id : c.seller_id} photo={avatar} name={name} className="h-11 w-11" />
+              {c.kind === 'support' && !viewingCustomer
+                ? <SupportAvatar className="h-11 w-11" />
+                : <ChatAvatar userId={viewingCustomer ? c.customer_id : c.seller_id} photo={avatar} name={name} className="h-11 w-11" />}
             </span>
             <button type="button" onClick={() => onSelect(c)} className={`flex w-full items-start gap-3 p-3 pl-[4.25rem] text-left hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400 rounded-xl ${onDelete ? "pr-8" : ""}`}>
               <span className="min-w-0 flex-1">

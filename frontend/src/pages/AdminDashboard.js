@@ -3,11 +3,12 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import MediaImg from '../components/MediaImg';
+import SupportAvatar from '../components/SupportAvatar';
 import { 
   Users, Package, DollarSign, Clock, CheckCircle, XCircle, TrendingUp,
   Store, Crown, Search, Eye, Ban, Check, X, Settings, Truck, MapPin,
   BarChart3, CreditCard, ChevronRight, Menu, Home, UserCog, Cog, Sparkles, Star, MessageCircle,
-  Trash2, Edit, Plus, AlertTriangle, RefreshCw, LogOut, Zap, Grip, Tag, Palette, Ruler, Footprints, Shirt, Gem, Weight, Box, Type, List, Hash, ChevronDown, ChevronUp, Image, Upload, GripVertical, Building2, Headphones
+  Trash2, Edit, Plus, AlertTriangle, RefreshCw, LogOut, Zap, Grip, Tag, Palette, Ruler, Footprints, Shirt, Gem, Weight, Box, Type, List, Hash, ChevronDown, ChevronUp, Image, Upload, GripVertical, Building2
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useChat } from '../components/FloatingChat';
@@ -33,7 +34,7 @@ const SIDEBAR_ITEMS = [
   { id: 'enterprises', label: 'Entreprises', icon: Building2, color: 'text-green-400' },
   { id: 'products', label: 'Produits', icon: Package, color: 'text-green-400' },
   { id: 'messages', label: 'Messages', icon: MessageCircle, color: 'text-fuchsia-400' },
-  { id: 'support', label: 'Support', icon: Headphones, color: 'text-purple-500' },
+  { id: 'support', label: 'Support', icon: SupportAvatar, color: 'text-purple-500' },
   { id: 'categories', label: 'Catégories', icon: Cog, color: 'text-teal-400' },
   { id: 'transactions', label: 'Transactions', icon: CreditCard, color: 'text-emerald-400' },
   { id: 'plans', label: 'Plans abonnement', icon: Crown, color: 'text-yellow-400' },

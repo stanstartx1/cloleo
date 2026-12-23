@@ -1,24 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
-import { ArrowLeft, Headphones, Send, ShieldCheck, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Send, RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import ChatAvatar from './ChatAvatar';
+import SupportAvatar from './SupportAvatar';
 import ThemeToggle from './ThemeToggle';
 import './SupportWorkspace.css';
 import { API_URL } from '../config/api';
 import { createChatRealtime } from '../services/chatRealtime';
 import { useConversationActivity } from '../hooks/useConversationActivity';
 
-function AdminAvatar({ conversation, message, size = 'h-9 w-9' }) {
-  const name = message?.sender_name || conversation?.seller_name || 'Support Cloléo';
-  const photo = message ? message.sender_photo : conversation?.seller_avatar;
-  const adminId = message?.sender_id || conversation?.seller_id;
-  if (photo) {
-    return <ChatAvatar userId={adminId} photo={photo} name={name} className={size} />;
-  }
-  return <span className={`inline-flex shrink-0 items-center justify-center rounded-full bg-purple-600 text-white ${size}`} aria-label="Administrateur">
-    <ShieldCheck className="h-5 w-5" />
-  </span>;
+function AdminAvatar({ size = 'h-9 w-9' }) {
+  return <SupportAvatar className={size} />;
 }
 
 function mergeMessages(current, incoming) {
@@ -178,7 +170,7 @@ export default function SupportWorkspace({ user, token, categories }) {
     <header className="sticky top-0 z-40 border-b bg-card shadow-sm">
       <div className="support-header mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
         <button type="button" onClick={() => navigate(-1)} aria-label="Retour" className="rounded-lg p-2 hover:bg-muted"><ArrowLeft size={20} /></button>
-        <Headphones className="text-purple-600" />
+        <SupportAvatar className="h-9 w-9" />
         <div className="min-w-0 flex-1"><h1 className="text-xl font-bold">Support Cloléo</h1><p className="text-xs text-muted-foreground">Nous sommes là pour vous aider</p></div>
         <ThemeToggle />
       </div>
