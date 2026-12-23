@@ -683,7 +683,10 @@ const AdminDashboard = () => {
       case 'messages':
         return <AdminMessagesSection userId={user?.id} conversations={adminConversations} onRefresh={fetchAdminConversations} onOpenConversation={handleOpenConversation} />;
       case 'support':
-        return <SupportSection supportRequests={supportRequests} onRefresh={fetchSupportRequests} />;
+        return <SupportSection supportRequests={supportRequests}
+          conversations={adminConversations.filter(c => c.kind === 'support' && c.seller_id === user?.id)}
+          onOpenConversation={handleOpenConversation}
+          onRefresh={() => { fetchSupportRequests(); fetchAdminConversations(); }} />;
       case 'categories':
         return <CategoriesSection token={token} categories={categories} editingCategory={editingCategory} setEditingCategory={setEditingCategory} newCategory={newCategory} setNewCategory={setNewCategory} showNewForm={showNewCategoryForm} setShowNewForm={setShowNewCategoryForm} onCreate={handleCreateCategory} onUpdate={handleUpdateCategory} onDelete={handleDeleteCategory} onToggle={handleToggleCategory} onRefresh={fetchAllData} products={products} />;
       case 'transactions':
@@ -2452,7 +2455,7 @@ const AdminMessagesSection = ({ conversations, userId, onRefresh, onOpenConversa
   </div>
 );
 
-const SupportSection = ({ supportRequests, onRefresh }) => {
+const SupportSection = ({ supportRequests, conversations, onOpenConversation, onRefresh }) => {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -2461,6 +2464,21 @@ const SupportSection = ({ supportRequests, onRefresh }) => {
           <RefreshCw className="w-4 h-4 mr-2" /> Actualiser
         </Button>
       </div>
+
+      <section className="rounded-xl border border-slate-700 bg-slate-800 p-4">
+        <h3 className="mb-3 font-semibold">Conversations de support</h3>
+        {conversations.length === 0 ? <p className="text-sm text-slate-400">Aucune conversation attribuée pour le moment.</p> :
+          <div className="space-y-2">{conversations.map(conversation =>
+            <button key={conversation.id} type="button" onClick={() => onOpenConversation(conversation)}
+              className="flex w-full items-center justify-between gap-3 rounded-lg border border-slate-700 p-3 text-left hover:bg-slate-700">
+              <span className="min-w-0"><span className="block font-semibold">{conversation.customer_name || 'Utilisateur'}</span>
+                <span className="block truncate text-sm text-slate-400">{conversation.last_message || 'Nouvelle conversation'}</span></span>
+              <span className="flex items-center gap-2 text-sm text-purple-300">
+                {Number(conversation.unread_seller) > 0 && <span className="rounded-full bg-purple-600 px-2 py-0.5 text-white">{conversation.unread_seller}</span>}
+                Répondre <ChevronRight className="h-4 w-4" />
+              </span>
+            </button>)}</div>}
+      </section>
 
       <div className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
         <div className="overflow-x-auto touch-scroll-x">

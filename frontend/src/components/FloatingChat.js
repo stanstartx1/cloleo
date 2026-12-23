@@ -246,36 +246,10 @@ export const ChatProvider = ({ children }) => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, closeChat]);
 
-  const openSupport = useCallback(async () => {
-    if (!token) { navigate('/support'); return; }
-    if (user?.role === 'admin' || user?.role === 'super_admin') {
-      closeChat();
-      navigate('/mes-messages');
-      return;
-    }
-    const cached = conversations.find(c => c.kind === 'support' && c.customer_id === user?.id);
-    if (cached) {
-      openConversation(cached.id, cached);
-      return;
-    }
-    const requestId = ++supportRequest.current;
-    setActiveConversationId(null);
-    setSupportOpening(true);
-    setIsOpen(true);
-    try {
-      const { data } = await axios.post(`${API}/conversations/support`, {}, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (requestId !== supportRequest.current) return;
-      openConversation(data.id, { ...data, other_party_name: 'Support Cloléo' });
-    } catch (error) {
-      if (requestId !== supportRequest.current) return;
-      setIsOpen(false);
-      toast.error(error.response?.data?.detail || 'Impossible d’ouvrir le support');
-    } finally {
-      if (requestId === supportRequest.current) setSupportOpening(false);
-    }
-  }, [token, user?.role, user?.id, conversations, navigate, openConversation, closeChat]);
+  const openSupport = useCallback(() => {
+    closeChat();
+    navigate('/support');
+  }, [closeChat, navigate]);
 
   const fetchConversations = useCallback(async () => {
     if (!token || authError) return null;
@@ -989,6 +963,8 @@ const FloatingChat = () => {
   //   
   //   return () => clearInterval(pollInterval);
   // }, [isOpen, activeConversationId, token, isRealtimeConnected]);
+
+  if (!isOpen && location.pathname === '/support') return null;
 
   if (!isOpen) {
     return (

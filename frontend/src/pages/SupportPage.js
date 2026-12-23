@@ -10,11 +10,12 @@ import { Button } from '../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { useAuth } from '../context/AuthContext';
+import SupportWorkspace from '../components/SupportWorkspace';
 
 const API = process.env.REACT_APP_BACKEND_URL || 'https://cloleo.com';
 
 const SupportPage = () => {
-  const { user, token } = useAuth();
+  const { user, token, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
     name: user?.name || '',
@@ -73,6 +74,9 @@ const SupportPage = () => {
       setLoading(false);
     }
   };
+
+  if (authLoading) return <div className="p-6" role="status">Chargement du support…</div>;
+  if (user && token) return <SupportWorkspace user={user} token={token} categories={categories} />;
 
   if (success) {
     return (
